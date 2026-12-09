@@ -1,0 +1,459 @@
+import { focus, signal } from "ziran";
+import {
+  add,
+  appendLog,
+  archive,
+  createBoard,
+  loadBoard,
+  move,
+  pollWatch,
+  readCard,
+  setBody,
+  setTitle,
+  unwatch,
+  watch
+} from "ziran/kanban/kanban";
+import type { Board, Card, Column } from "ziran/kanban/kanban";
+
+// Kanban application state. The board on disk is the only source of truth:
+// every action calls the kanban module and then reloads, and the folder
+// watch reloads after agents or hand edits change a card.
+
+export const OWNER = "owner";
+
+function noBoard(): Board | null {
+  return null;
+}
+
+export const boardDir = signal("");
+export const board = signal(noBoard());
+export const status = signal("");
+export const error = signal("");
+
+// The selected card as "column/id", and the card open in the detail view.
+export const selected = signal("");
+export const detail = signal("");
+
+// Inline editing: the card whose title is edited, or the column whose new
+// card field is open.
+export const editing = signal("");
+export const editText = signal("");
+export const adding = signal("");
+export const addText = signal("");
+
+export const filterProject = signal("");
+export const filterAgent = signal("");
+export const filterTag = signal("");
+
+export const openerVisible = signal(false);
+export const openerPath = signal("");
+
+let watchHandle = -1;
+let lastPoll = -1;
+
+export function cardKey(card: Card): string {
+  return card.column + "/" + card.id;
+}
+
+export function splitKey(key: string): { column: string; id: string } {
+  const slash = key.indexOf("/");
+  return { column: key.slice(0, slash), id: key.slice(slash + 1) };
+}
+
+/** The board folder for a path: a .kanban folder itself, or the .kanban
+    folder of the project at that path. */
+export function boardFolder(path: string): string {
+  let trimmed = path;
+  while (trimmed.length > 1 && trimmed.charAt(trimmed.length - 1) === "/") {
+    trimmed = trimmed.slice(0, trimmed.length - 1);
+  }
+  const tail = ".kanban";
+  const at = trimmed.length - tail.length;
+  if (
+    at >= 0 &&
+    trimmed.slice(at) === tail &&
+    (at === 0 || trimmed.charAt(at - 1) === "/")
+  ) {
+    return trimmed;
+  }
+  return trimmed + "/" + tail;
+}
+
+export function reload(): void {
+  if (boardDir.value === "") {
+    board.value = noBoard();
+    return;
+  }
+  board.value = loadBoard(boardDir.value);
+  if (board.value === null) {
+    error.value = "No board at " + boardDir.value;
+  }
+}
+
+function startWatching(): void {
+  if (watchHandle > 0) {
+    unwatch(watchHandle);
+  }
+  watchHandle = watch(boardDir.value);
+}
+
+/** Opens the board at PATH; returns false when it does not exist. */
+export function openBoard(path: string): boolean {
+  const dir = boardFolder(path);
+  const loaded = loadBoard(dir);
+  if (loaded === null) {
+    error.value = "No board at " + dir;
+    return false;
+  }
+  boardDir.value = dir;
+  board.value = loaded;
+  selected.value = "";
+  detail.value = "";
+  error.value = "";
+  status.value = "Opened " + dir;
+  startWatching();
+  return true;
+}
+
+/** Creates a board at PATH with the default columns and opens it. */
+export function createAndOpen(path: string, title: string): boolean {
+  const dir = boardFolder(path);
+  if (createBoard(dir, title) !== 0) {
+    error.value = "Cannot create a board at " + dir + "; the project folder must exist";
+    return false;
+  }
+  return openBoard(dir);
+}
+
+/** Frame handler: reloads when the watch reports a change. */
+export function pollBoard(time: number): boolean {
+  if (watchHandle <= 0 || (lastPoll >= 0 && time - lastPoll < 200)) {
+    return false;
+  }
+  lastPoll = time;
+  const changed = pollWatch(watchHandle, 0);
+  if (changed.length === 0) {
+    return false;
+  }
+  reload();
+  return true;
+}
+
+export function findColumn(dir: string): Column | null {
+  const current = board.value;
+  if (current === null) {
+    return null;
+  }
+  for (let at = 0; at < current.columns.length; at++) {
+    if (current.columns[at].dir === dir) {
+      return current.columns[at];
+    }
+  }
+  return null;
+}
+
+export function findCard(key: string): Card | null {
+  const place = splitKey(key);
+  const column = findColumn(place.column);
+  if (column === null) {
+    return null;
+  }
+  for (let at = 0; at < column.cards.length; at++) {
+    if (column.cards[at].id === place.id) {
+      return column.cards[at];
+    }
+  }
+  return null;
+}
+
+function hasTag(card: Card, tag: string): boolean {
+  for (let at = 0; at < card.tags.length; at++) {
+    if (card.tags[at] === tag) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function matchesFilters(card: Card): boolean {
+  if (filterProject.value !== "" && card.project !== filterProject.value) {
+    return false;
+  }
+  if (filterAgent.value !== "" && card.agent !== filterAgent.value) {
+    return false;
+  }
+  return filterTag.value === "" || hasTag(card, filterTag.value);
+}
+
+export function visibleCards(column: Column): Card[] {
+  const shown: Card[] = [];
+  for (let at = 0; at < column.cards.length; at++) {
+    if (matchesFilters(column.cards[at])) {
+      shown.push(column.cards[at]);
+    }
+  }
+  return shown;
+}
+
+function addUnique(list: string[], value: string | null): void {
+  if (value === null || value === "") {
+    return;
+  }
+  for (let at = 0; at < list.length; at++) {
+    if (list[at] === value) {
+      return;
+    }
+  }
+  list.push(value);
+}
+
+/** Every project, agent or tag on the board, for the filter menus. */
+export function filterValues(kind: string): string[] {
+  const values: string[] = [];
+  const current = board.value;
+  if (current === null) {
+    return values;
+  }
+  for (let at = 0; at < current.columns.length; at++) {
+    const cards = current.columns[at].cards;
+    for (let index = 0; index < cards.length; index++) {
+      const card = cards[index];
+      if (kind === "project") {
+        addUnique(values, card.project);
+      } else if (kind === "agent") {
+        addUnique(values, card.agent);
+      } else {
+        for (let tag = 0; tag < card.tags.length; tag++) {
+          addUnique(values, card.tags[tag]);
+        }
+      }
+    }
+  }
+  return values;
+}
+
+export function clearFilters(): void {
+  filterProject.value = "";
+  filterAgent.value = "";
+  filterTag.value = "";
+}
+
+export function columnLabel(dir: string): string {
+  const column = findColumn(dir);
+  return column === null ? dir : column.label;
+}
+
+/** Moves a card into another column and logs the move. */
+export function moveCard(key: string, to: string): void {
+  const place = splitKey(key);
+  if (place.column === to || findColumn(to) === null) {
+    return;
+  }
+  const moved = move(boardDir.value, place.id, place.column, to);
+  if (moved === null) {
+    error.value = "Cannot move " + place.id + "; it may have been moved already";
+    reload();
+    return;
+  }
+  appendLog(boardDir.value, to, moved, OWNER, "moved to " + columnLabel(to));
+  error.value = "";
+  status.value = "Moved to " + columnLabel(to);
+  selected.value = to + "/" + moved;
+  if (detail.value === key) {
+    detail.value = to + "/" + moved;
+  }
+  reload();
+}
+
+/** Moves the card to the neighbouring column, -1 left or 1 right. */
+export function shiftCard(key: string, step: number): void {
+  const current = board.value;
+  if (current === null) {
+    return;
+  }
+  const place = splitKey(key);
+  for (let at = 0; at < current.columns.length; at++) {
+    if (current.columns[at].dir === place.column) {
+      const target = at + step;
+      if (target >= 0 && target < current.columns.length) {
+        moveCard(key, current.columns[target].dir);
+      }
+      return;
+    }
+  }
+}
+
+export function startAdding(column: string): void {
+  adding.value = column;
+  addText.value = "";
+  focus("kanban-add-" + column);
+}
+
+export function commitAdd(): void {
+  const column = adding.value;
+  const title = addText.value;
+  adding.value = "";
+  addText.value = "";
+  if (column === "" || title === "") {
+    return;
+  }
+  const id = add(boardDir.value, column, title, null);
+  if (id === null) {
+    error.value = "Cannot add the card";
+    return;
+  }
+  selected.value = column + "/" + id;
+  status.value = "Added " + id;
+  reload();
+}
+
+/** The title line as written in the file, for inline editing. */
+export function titleLine(key: string): string {
+  const place = splitKey(key);
+  const file = readCard(boardDir.value, place.column, place.id);
+  if (file === null) {
+    return "";
+  }
+  const end = file.raw.indexOf("\n");
+  let line = end < 0 ? file.raw : file.raw.slice(0, end);
+  if (line.length > 0 && line.charAt(line.length - 1) === "\r") {
+    line = line.slice(0, line.length - 1);
+  }
+  return line;
+}
+
+export function startEditing(key: string): void {
+  editing.value = key;
+  editText.value = titleLine(key);
+  focus("kanban-edit-title");
+}
+
+/** Saves a changed title line; the card is renamed when its words change. */
+export function saveTitle(key: string, text: string): string {
+  const place = splitKey(key);
+  if (text === "" || text === titleLine(key)) {
+    return key;
+  }
+  const id = setTitle(boardDir.value, place.column, place.id, text);
+  if (id === null) {
+    error.value = "Cannot save the title";
+    return key;
+  }
+  const renamed = place.column + "/" + id;
+  if (selected.value === key) {
+    selected.value = renamed;
+  }
+  if (detail.value === key) {
+    detail.value = renamed;
+  }
+  reload();
+  return renamed;
+}
+
+export function commitEdit(): void {
+  const key = editing.value;
+  editing.value = "";
+  if (key !== "") {
+    saveTitle(key, editText.value);
+  }
+  focus("kanban-view");
+}
+
+export function cancelEdit(): void {
+  editing.value = "";
+  adding.value = "";
+  focus("kanban-view");
+}
+
+/** The description and checklist as edited: the body after its blank line. */
+export function bodyText(card: Card): string {
+  const body = card.body;
+  if (body.length > 0 && body.charAt(0) === "\n") {
+    return body.slice(1);
+  }
+  if (body.length > 1 && body.charAt(0) === "\r" && body.charAt(1) === "\n") {
+    return body.slice(2);
+  }
+  return body;
+}
+
+export function saveBody(key: string, text: string): void {
+  const card = findCard(key);
+  if (card === null || text === bodyText(card)) {
+    return;
+  }
+  const place = splitKey(key);
+  if (setBody(boardDir.value, place.column, place.id, text) !== 0) {
+    error.value = "Cannot save the description";
+  }
+  reload();
+}
+
+export function addLog(key: string, text: string): void {
+  if (text === "") {
+    return;
+  }
+  const place = splitKey(key);
+  if (appendLog(boardDir.value, place.column, place.id, OWNER, text) !== 0) {
+    error.value = "Cannot add the log line";
+  }
+  reload();
+}
+
+export function archiveDone(): void {
+  const moved = archive(boardDir.value, 30);
+  status.value =
+    moved < 0 ? "" : moved === 1 ? "Archived 1 card" : "Archived " + moved + " cards";
+  error.value = moved < 0 ? "Cannot archive done cards" : "";
+  reload();
+}
+
+export const detailTitle = signal("");
+export const detailBody = signal("");
+export const detailLog = signal("");
+
+export function openDetail(key: string): void {
+  const card = findCard(key);
+  if (card === null) {
+    return;
+  }
+  selected.value = key;
+  detail.value = key;
+  detailTitle.value = titleLine(key);
+  detailBody.value = bodyText(card);
+  detailLog.value = "";
+  focus("kanban-detail-title");
+}
+
+/** Saves the detail view's title and description; unchanged parts are not
+    written, so the file keeps its bytes. */
+export function saveDetail(): void {
+  const key = detail.value;
+  if (key === "") {
+    return;
+  }
+  const renamed = saveTitle(key, detailTitle.value);
+  saveBody(renamed, detailBody.value);
+  closeDetail();
+}
+
+export function addDetailLog(): void {
+  addLog(detail.value, detailLog.value);
+  detailLog.value = "";
+}
+
+export function closeDetail(): void {
+  detail.value = "";
+  focus("kanban-view");
+}
+
+export function showOpener(): void {
+  openerPath.value = boardDir.value;
+  openerVisible.value = true;
+  focus("kanban-open-path");
+}
+
+export function hideOpener(): void {
+  openerVisible.value = false;
+  focus("kanban-view");
+}
