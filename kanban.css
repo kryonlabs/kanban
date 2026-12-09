@@ -147,7 +147,6 @@
 .kanban-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   padding: 10px;
   flex-grow: 1;
   min-height: 0;
@@ -155,7 +154,28 @@
   overflow-y: auto;
 }
 
-/* Cards */
+/* Cards. Heights are set from src/layout.ts, which mirrors these sizes. */
+
+.kanban-top {
+  height: 0;
+  flex-shrink: 0;
+}
+
+.kanban-space {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.kanban-space-block {
+  flex-shrink: 0;
+}
+
+.kanban-row {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
 
 .kanban-card {
   display: flex;
@@ -163,6 +183,7 @@
   gap: 8px;
   padding: 10px 12px;
   flex-shrink: 0;
+  overflow: hidden;
   background: var(--mui-surface-raised);
   border: 2px solid transparent;
   border-radius: 8px;
@@ -180,20 +201,30 @@
 .kanban-card-title {
   font-weight: 600;
   line-height: 20px;
-  max-height: 60px;
+  flex-shrink: 0;
   overflow: hidden;
 }
 
 .kanban-chips {
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.kanban-chip-row {
+  display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: 6px;
+  height: 20px;
+  flex-shrink: 0;
+  overflow: hidden;
 }
 
 .kanban-chip {
-  max-width: 236px;
+  max-width: 232px;
   padding: 0 8px;
   border-radius: 10px;
   font-size: var(--mui-font-12);
@@ -257,6 +288,8 @@
   flex-direction: row;
   align-items: center;
   gap: 8px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .kanban-progress .mui-linear-progress {
@@ -293,6 +326,8 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  height: 32px;
+  flex-shrink: 0;
 }
 
 .kanban-reply-send {

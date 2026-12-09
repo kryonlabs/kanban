@@ -8,7 +8,7 @@ import "ziran/mui/platform.css";
 import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
-import { BoardView, StatusBar, ToolBar } from "./board";
+import { BoardView, StatusBar, ToolBar, columnsScrolled } from "./board";
 import { DetailDialog } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
@@ -53,7 +53,8 @@ export function App(): Element {
     const themeChanged = appearance.frame(time);
     const booting = boot();
     const changed = pollBoard(time);
-    return themeChanged || booting || changed;
+    const scrolled = columnsScrolled();
+    return themeChanged || booting || changed || scrolled;
   }
   return (
     <div

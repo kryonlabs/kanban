@@ -8,7 +8,6 @@ import {
   editing,
   openDetail,
   openerVisible,
-  replyFor,
   clearSelection,
   reload,
   selectColumn,
@@ -99,7 +98,6 @@ export function handleKey(event: KeyEvent): boolean {
     detail.value !== "" ||
     editing.value !== "" ||
     adding.value !== "" ||
-    replyFor.value !== "" ||
     openerVisible.value
   ) {
     return false;

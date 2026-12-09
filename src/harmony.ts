@@ -6,8 +6,6 @@ import {
   detail,
   detailReply,
   error,
-  replyFor,
-  replyText,
   selectedTodo,
   status
 } from "./store";
@@ -227,13 +225,6 @@ export function sendReply(key: string, reply: string): boolean {
   error.value = "";
   status.value = "Reply sent";
   return true;
-}
-
-export function sendBoardReply(key: string): void {
-  if (replyFor.value === key && sendReply(key, replyText.value)) {
-    replyFor.value = "";
-    replyText.value = "";
-  }
 }
 
 export function sendDetailReply(): void {

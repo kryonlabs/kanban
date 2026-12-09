@@ -42,10 +42,6 @@ export const selected = signal("");
 export const selection = signal(noKeys());
 export const detail = signal("");
 
-// The Waiting card whose board reply field holds replyText.
-export const replyFor = signal("");
-export const replyText = signal("");
-
 // Inline editing: the card whose title is edited, or the column whose new
 // card field is open.
 export const editing = signal("");

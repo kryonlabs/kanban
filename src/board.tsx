@@ -4,7 +4,17 @@ import { dragGesture } from "ziran/ui/drag";
 import { Popover } from "ziran/ui/popover";
 import { LinearProgress } from "ziran/mui/linear-progress";
 import { Menu } from "ziran/mui/menu";
-import type { Card, Column } from "ziran/kanban/kanban";
+import {
+  cardHeight,
+  cardWindow,
+  chipLayout,
+  chipsHeight,
+  rowHeight,
+  spaceBlocks,
+  titleHeight
+} from "./layout";
+import type { ChipSpec } from "./layout";
+import type { Board, Card, Column } from "ziran/kanban/kanban";
 import {
   addText,
   adding,
@@ -27,12 +37,8 @@ import {
   isSelected,
   moveCard,
   openDetail,
-  replyFor,
-  replyText,
   selectColumn,
-  selectOnly,
   selectRange,
-  selected,
   selectedTodo,
   selection,
   clearSelection,
@@ -47,7 +53,6 @@ import {
   harmonyAvailable,
   runtime,
   runtimes,
-  sendBoardReply,
   startTask
 } from "./harmony";
 
@@ -109,15 +114,12 @@ let tapShift = false;
 
 export const drag = dragGesture({
   tap: (key: string) => {
-    replyFor.value = "";
     if (tapCtrl) {
       toggleSelect(key);
     } else if (tapShift) {
       selectRange(key);
-    } else if (selected.value === key && selection.value.length === 1) {
-      openDetail(key);
     } else {
-      selectOnly(key);
+      openDetail(key);
     }
   },
   move: (_key: string, point: DragPoint) => {
@@ -238,76 +240,61 @@ function hideHover(): boolean {
   return true;
 }
 
+function pickChip(spec: ChipSpec): void {
+  if (spec.kind === "project") {
+    filterProject.value = spec.value;
+  } else if (spec.kind === "agent") {
+    filterAgent.value = spec.value;
+  } else if (spec.kind === "tag") {
+    filterTag.value = spec.value;
+  }
+}
+
 // One chip: a single line that never breaks inside itself. Long text ends
-// with an ellipsis and its full text shows while hovered.
-function Chip(props: { className: string; text: string; onPick: () => void }): Element {
-  const text = props.text;
+// with an ellipsis and its full text shows while hovered. Clicking a
+// project, agent or tag chip filters the board by it.
+function Chip(props: { spec: ChipSpec }): Element {
+  const spec = props.spec;
+  const className =
+    spec.kind === "priority"
+      ? "kanban-priority kanban-priority-" + spec.text.slice(1)
+      : "kanban-chip kanban-chip-" + spec.kind;
   return (
     <div
-      className={"kanban-chip " + props.className}
-      title={text}
-      onPointerEnter={(event) => showHover(text, event)}
+      className={className}
+      title={spec.text}
+      style={spec.kind === "agent" ? "max-width:180px" : ""}
+      onPointerEnter={(event) => showHover(spec.text, event)}
       onPointerLeave={() => hideHover()}
       onClick={() => {
-        props.onPick();
-        return true;
+        pickChip(spec);
+        return spec.kind !== "priority" && spec.kind !== "due";
       }}
     >
-      {text}
+      {spec.text}
     </div>
   );
 }
 
+// The chips in the rows src/layout.ts packed them into, so the rendered
+// rows always match the card height.
 function Chips(props: { card: Card }): Element {
-  const card = props.card;
-  const chips: Element[] = [];
-  if (card.priority > 0) {
-    chips.push(
-      <div className={"kanban-priority kanban-priority-" + card.priority}>
-        {"!" + card.priority}
-      </div>
-    );
-  }
-  if (card.project !== null) {
-    const project = card.project;
-    chips.push(
-      <Chip
-        className="kanban-chip-project"
-        text={"+" + project}
-        onPick={() => {
-          filterProject.value = project;
-        }}
-      />
-    );
-  }
-  if (card.agent !== null) {
-    const agent = card.agent;
-    chips.push(
-      <Chip
-        className="kanban-chip-agent"
-        text={"@" + agent}
-        onPick={() => {
-          filterAgent.value = agent;
-        }}
-      />
-    );
-  }
-  for (let at = 0; at < card.tags.length; at++) {
-    const tag = card.tags[at];
-    chips.push(
-      <Chip
-        className="kanban-chip-tag"
-        text={"#" + tag}
-        onPick={() => {
-          filterTag.value = tag;
-        }}
-      />
-    );
-  }
-  if (card.due !== null) {
-    chips.push(<div className="kanban-chip kanban-chip-due">{"due " + card.due}</div>);
-  }
-  return <div className="kanban-chips">{chips}</div>;
+  const rows = chipLayout(props.card);
+  return (
+    <div
+      className="kanban-chips"
+      when={rows.length > 0}
+      style={"height:" + chipsHeight(rows.length) + "px"}
+    >
+      {rows.map((row) => (
+        <div className="kanban-chip-row">
+          {row.map((spec) => (
+            <Chip spec={spec} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function shortTitle(card: Card): string {
@@ -344,6 +331,7 @@ function CardView(props: { card: Card }): Element {
   const card = props.card;
   const key = cardKey(card);
   const isEditing = editing.value === key;
+  const title = shortTitle(card);
   const classes =
     "mui-card kanban-card" +
     (isSelected(key) ? " kanban-selected" : "") +
@@ -352,6 +340,7 @@ function CardView(props: { card: Card }): Element {
     <div
       id={"kanban-card-" + key}
       className={classes}
+      style={"height:" + cardHeight(card, title) + "px"}
       onPointerDown={(event) => {
         tapCtrl = event.ctrlKey;
         tapShift = event.shiftKey;
@@ -364,8 +353,13 @@ function CardView(props: { card: Card }): Element {
       onPointerCancel={drag.cancel}
       onClick={(event) => drag.click(key, event)}
     >
-      <div className="kanban-card-title" title={card.title} when={!isEditing}>
-        {shortTitle(card)}
+      <div
+        className="kanban-card-title"
+        title={card.title}
+        when={!isEditing}
+        style={"height:" + titleHeight(title) + "px"}
+      >
+        {title}
       </div>
       <input
         id="kanban-edit-title"
@@ -389,57 +383,6 @@ function CardView(props: { card: Card }): Element {
       />
       <Chips card={card} />
       <Progress card={card} />
-    </div>
-  );
-}
-
-// While a reply field is active the board's letter shortcuts stand down.
-function startReply(key: string): void {
-  if (replyFor.value !== key) {
-    replyFor.value = key;
-    replyText.value = "";
-  }
-}
-
-// A Waiting card with the owner's reply field under it. Harmony records the
-// reply and returns the card to its agent.
-function WaitingCard(props: { card: Card }): Element {
-  const key = cardKey(props.card);
-  return (
-    <div className="kanban-waiting">
-      <CardView card={props.card} />
-      <div className="kanban-reply-row">
-        <input
-          id={"kanban-reply-" + key}
-          className="kanban-reply-input"
-          placeholder="Reply"
-          value={replyFor.value === key ? replyText.value : ""}
-          onInput={(value) => {
-            startReply(key);
-            replyText.value = value;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              sendBoardReply(key);
-              return true;
-            }
-            if (event.key === "Escape") {
-              replyFor.value = "";
-              replyText.value = "";
-              return true;
-            }
-            startReply(key);
-            return false;
-          }}
-        />
-        <button
-          className="mui-tonal kanban-reply-send"
-          disabled={replyFor.value !== key || replyText.value === ""}
-          onClick={() => sendBoardReply(key)}
-        >
-          Send
-        </button>
-      </div>
     </div>
   );
 }
@@ -481,9 +424,137 @@ function AddField(props: { column: string }): Element {
   );
 }
 
+function Space(props: { height: number }): Element {
+  return (
+    <div className="kanban-space">
+      {spaceBlocks(props.height).map((part) => (
+        <div className="kanban-space-block" style={"height:" + part + "px"} />
+      ))}
+    </div>
+  );
+}
+
+const CARDS_PADDING = 10;
+
+/** How far a column's card list is scrolled: the list's top edge minus
+    the top of its content. */
+function columnScroll(dir: string): number {
+  const list = bounds("kanban-cards-" + dir);
+  const top = bounds("kanban-top-" + dir);
+  if (list === undefined || top === undefined) {
+    return 0;
+  }
+  return Math.max(0, list.y + CARDS_PADDING - top.y);
+}
+
+function listHeight(dir: string): number {
+  const list = bounds("kanban-cards-" + dir);
+  return list === undefined ? columnHeight() : list.height;
+}
+
+// Only the cards near the visible part of a column are rendered, with
+// spacers for the rest, so a column of any length loads fast. The card being
+// dragged or edited stays rendered wherever it is.
+interface ColumnLayout {
+  dir: string;
+  cards: Card[];
+  heights: number[];
+}
+
+function noLayouts(): ColumnLayout[] {
+  return [];
+}
+
+function noBoard(): Board | null {
+  return null;
+}
+
+// The shown cards and their heights per column, computed once per loaded
+// board and filter choice, so scrolling only renders the visible window.
+let layoutBoard = noBoard();
+let layoutFilters = "";
+let layouts = noLayouts();
+
+export function columnLayout(column: Column): ColumnLayout {
+  const filters =
+    filterProject.value + "\n" + filterAgent.value + "\n" + filterTag.value;
+  if (board.value !== layoutBoard || filters !== layoutFilters) {
+    layoutBoard = board.value;
+    layoutFilters = filters;
+    layouts = noLayouts();
+  }
+  for (let at = 0; at < layouts.length; at++) {
+    if (layouts[at].dir === column.dir) {
+      return layouts[at];
+    }
+  }
+  const cards = visibleCards(column);
+  const heights: number[] = [];
+  for (let at = 0; at < cards.length; at++) {
+    heights.push(rowHeight(cards[at], shortTitle(cards[at])));
+  }
+  const layout = { dir: column.dir, cards: cards, heights: heights };
+  layouts.push(layout);
+  return layout;
+}
+
+function cardRows(dir: string, layout: ColumnLayout): Element[] {
+  const cards = layout.cards;
+  const heights = layout.heights;
+  const retained: number[] = [];
+  for (let at = 0; at < cards.length; at++) {
+    const key = cardKey(cards[at]);
+    if (key === drag.active.value || key === editing.value) {
+      retained.push(at);
+    }
+  }
+  const window = cardWindow(heights, columnScroll(dir), listHeight(dir), retained);
+  const parts: Element[] = [];
+  for (let at = 0; at < window.rows.length; at++) {
+    const row = window.rows[at];
+    const card = cards[row.index];
+    if (row.before > 0) {
+      parts.push(<Space height={row.before} />);
+    }
+    parts.push(
+      <div
+        className="kanban-row"
+        key={cardKey(card)}
+        style={"height:" + heights[row.index] + "px"}
+      >
+        <CardView card={card} />
+      </div>
+    );
+  }
+  if (window.after > 0) {
+    parts.push(<Space height={window.after} />);
+  }
+  return parts;
+}
+
+let scrollMarks = "";
+
+/** Frame check: true when any column was scrolled since the last check, so
+    the visible cards are rendered again. */
+export function columnsScrolled(): boolean {
+  const current = board.value;
+  if (current === null) {
+    return false;
+  }
+  let marks = "";
+  for (let at = 0; at < current.columns.length; at++) {
+    marks += Math.floor(columnScroll(current.columns[at].dir) / 40) + ",";
+  }
+  if (marks === scrollMarks) {
+    return false;
+  }
+  scrollMarks = marks;
+  return true;
+}
+
 function ColumnView(props: { column: Column }): Element {
   const column = props.column;
-  const cards = visibleCards(column);
+  const layout = columnLayout(column);
   const total = column.cards.length;
   const over = column.limit > 0 && total > column.limit;
   const full = column.limit > 0 && total >= column.limit;
@@ -530,16 +601,11 @@ function ColumnView(props: { column: Column }): Element {
         />
       </div>
       <div id={"kanban-cards-" + column.dir} key={column.dir} className="kanban-cards">
+        <div id={"kanban-top-" + column.dir} className="kanban-top" />
         <div when={adding.value === column.dir}>
           <AddField column={column.dir} />
         </div>
-        {cards.map((card) =>
-          column.dir === "waiting" ? (
-            <WaitingCard card={card} />
-          ) : (
-            <CardView card={card} />
-          )
-        )}
+        {cardRows(column.dir, layout)}
       </div>
     </div>
   );
