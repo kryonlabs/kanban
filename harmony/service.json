@@ -1,0 +1,4 @@
+{
+  "prepare": "zx_kanban_harmony_prepare",
+  "native": {"sources": ["harmony.c"]}
+}

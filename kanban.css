@@ -1,3 +1,8 @@
+/* The window is one column: a fixed toolbar, the board and a fixed footer.
+   The native CSS has no viewport units, so app.tsx sizes the root and
+   board.tsx sizes the board from viewport(); TOOLBAR_HEIGHT and
+   STATUS_HEIGHT there match the heights below. */
+
 .kanban {
   display: flex;
   flex-direction: column;
@@ -5,20 +10,26 @@
   color: var(--mui-text);
   font-family: var(--mui-font-family);
   font-size: var(--mui-font-size);
+  overflow: hidden;
 }
-
-/* Toolbar */
 
 .kanban-grow {
   flex-grow: 1;
 }
+
+.kanban-muted {
+  color: var(--mui-text-secondary);
+}
+
+/* Toolbar */
 
 .kanban-toolbar {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  height: 64px;
+  padding: 0 16px;
   background: var(--mui-surface);
   border-bottom: 1px solid var(--mui-divider);
   flex-shrink: 0;
@@ -27,17 +38,31 @@
 .kanban-board-name {
   display: flex;
   flex-direction: column;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 420px;
+  overflow: hidden;
 }
 
 .kanban-board-path {
   color: var(--mui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kanban-filter {
   min-width: 140px;
+  flex-shrink: 0;
 }
 
-/* Columns */
+.kanban-toolbar button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Board and columns: the row scrolls sideways, each card list scrolls on
+   its own, and column headers stay in place. */
 
 .kanban-board {
   display: flex;
@@ -49,11 +74,12 @@
 .kanban-columns {
   display: flex;
   flex-direction: row;
+  align-items: flex-start;
   gap: 12px;
   padding: 12px 16px;
-  flex-grow: 1;
-  min-height: 0;
-  overflow: auto;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .kanban-column {
@@ -65,6 +91,7 @@
   background: var(--mui-surface-container);
   border: 2px solid transparent;
   border-radius: 12px;
+  overflow: hidden;
 }
 
 .kanban-drop-target {
@@ -76,14 +103,21 @@
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  height: 48px;
+  padding: 0 8px 0 14px;
   flex-shrink: 0;
   border-bottom: 1px solid var(--mui-divider);
+}
+
+.kanban-column-label {
+  white-space: nowrap;
 }
 
 .kanban-count {
   padding: 0 8px;
   border-radius: 10px;
+  line-height: 20px;
+  white-space: nowrap;
   background: var(--mui-surface);
   color: var(--mui-text-secondary);
 }
@@ -95,7 +129,6 @@
 
 .kanban-over-limit {
   background: var(--mui-error-container);
-  border-radius: 10px 10px 0 0;
 }
 
 .kanban-over-limit .kanban-column-label,
@@ -103,10 +136,12 @@
   color: var(--mui-error-main);
 }
 
-.kanban-add {
+.kanban-add,
+.kanban-menu {
   width: 28px;
   height: 28px;
   font-size: 18px;
+  flex-shrink: 0;
 }
 
 .kanban-cards {
@@ -114,9 +149,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  min-height: 0;
   flex-grow: 1;
-  overflow: auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Cards */
@@ -124,8 +160,9 @@
 .kanban-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 10px 12px;
+  flex-shrink: 0;
   background: var(--mui-surface-raised);
   border: 2px solid transparent;
   border-radius: 8px;
@@ -133,6 +170,7 @@
 
 .kanban-selected {
   border-color: var(--mui-primary-main);
+  background: var(--mui-hover);
 }
 
 .kanban-dragging {
@@ -141,18 +179,29 @@
 
 .kanban-card-title {
   font-weight: 600;
+  line-height: 20px;
+  max-height: 60px;
+  overflow: hidden;
 }
 
 .kanban-chips {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 4px 6px;
 }
 
-.kanban-chips .mui-chip {
+.kanban-chip {
+  max-width: 236px;
   padding: 0 8px;
+  border-radius: 10px;
   font-size: var(--mui-font-12);
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .kanban-chip-project {
@@ -161,6 +210,7 @@
 }
 
 .kanban-chip-agent {
+  max-width: 180px;
   background: var(--mui-secondary-container);
   color: var(--mui-secondary-on-container);
 }
@@ -175,6 +225,18 @@
   color: var(--mui-text-secondary);
 }
 
+.kanban-priority {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: var(--mui-font-12);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .kanban-priority-1 {
   background: var(--mui-error-main);
   color: var(--mui-error-contrast);
@@ -186,8 +248,8 @@
 }
 
 .kanban-priority-3 {
-  background: var(--mui-success-container);
-  color: var(--mui-success-on-container);
+  background: var(--mui-surface-container);
+  color: var(--mui-text-secondary);
 }
 
 .kanban-progress {
@@ -202,18 +264,54 @@
 }
 
 .kanban-progress-count {
-  flex-shrink: 0;
+  min-width: 36px;
+  text-align: right;
   white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--mui-text-secondary);
 }
 
 .kanban-title-input,
 .kanban-add-input,
-.kanban-detail-input {
+.kanban-detail-input,
+.kanban-reply-input {
   width: 100%;
+  min-width: 0;
 }
+
+/* Waiting cards carry the owner's reply field. */
+
+.kanban-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.kanban-reply-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.kanban-reply-send {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Popovers: the drag preview and the full text of a cut chip. */
 
 .kanban-drag-preview .kanban-card {
   border-color: var(--mui-primary-main);
+}
+
+.kanban-hover-text {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--mui-surface-raised);
+  color: var(--mui-text);
+  font-size: var(--mui-font-12);
 }
 
 /* Detail and dialogs */
@@ -235,6 +333,7 @@
 
 .kanban-detail-heading {
   margin: 0 0 8px 0;
+  color: var(--mui-text);
 }
 
 .kanban-detail-body {
@@ -257,10 +356,6 @@
   color: var(--mui-text);
 }
 
-.kanban-detail-heading {
-  color: var(--mui-text);
-}
-
 .kanban-log-add {
   display: flex;
   flex-direction: row;
@@ -274,7 +369,7 @@
   white-space: nowrap;
 }
 
-/* Empty state and status */
+/* Empty state and footer */
 
 .kanban-empty {
   display: flex;
@@ -285,13 +380,56 @@
   flex-grow: 1;
 }
 
-.kanban-status {
-  padding: 4px 16px;
-  min-height: 22px;
+.kanban-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
   background: var(--mui-surface);
   border-top: 1px solid var(--mui-divider);
-  color: var(--mui-text-secondary);
   flex-shrink: 0;
+}
+
+.kanban-selection {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kanban-footer button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.kanban-selection-count {
+  white-space: nowrap;
+}
+
+.kanban-start {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kanban-start .mui-caption {
+  white-space: nowrap;
+}
+
+.kanban-status {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
+  color: var(--mui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kanban-error {

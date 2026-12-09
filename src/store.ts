@@ -14,6 +14,7 @@ import {
   watch
 } from "ziran/kanban/kanban";
 import type { Board, Card, Column } from "ziran/kanban/kanban";
+import { access, env, mkdir } from "ziran/process/process";
 
 // Kanban application state. The board on disk is the only source of truth:
 // every action calls the kanban module and then reloads, and the folder
@@ -30,9 +31,20 @@ export const board = signal(noBoard());
 export const status = signal("");
 export const error = signal("");
 
-// The selected card as "column/id", and the card open in the detail view.
+function noKeys(): string[] {
+  return [];
+}
+
+// Cards are named "column/id". selected is the focused card that keyboard
+// navigation and Shift ranges start from; selection holds every selected
+// card. detail is the card open in the detail view.
 export const selected = signal("");
+export const selection = signal(noKeys());
 export const detail = signal("");
+
+// The Waiting card whose board reply field holds replyText.
+export const replyFor = signal("");
+export const replyText = signal("");
 
 // Inline editing: the card whose title is edited, or the column whose new
 // card field is open.
@@ -49,7 +61,6 @@ export const openerVisible = signal(false);
 export const openerPath = signal("");
 
 let watchHandle = -1;
-let lastPoll = -1;
 
 export function cardKey(card: Card): string {
   return card.column + "/" + card.id;
@@ -108,6 +119,7 @@ export function openBoard(path: string): boolean {
   boardDir.value = dir;
   board.value = loaded;
   selected.value = "";
+  selection.value = noKeys();
   detail.value = "";
   error.value = "";
   status.value = "Opened " + dir;
@@ -125,12 +137,57 @@ export function createAndOpen(path: string, title: string): boolean {
   return openBoard(dir);
 }
 
-/** Frame handler: reloads when the watch reports a change. */
-export function pollBoard(time: number): boolean {
-  if (watchHandle <= 0 || (lastPoll >= 0 && time - lastPoll < 200)) {
+/** The last path segment, for a board title. */
+function baseName(path: string): string {
+  let end = path.length;
+  while (end > 1 && path.charAt(end - 1) === "/") {
+    end--;
+  }
+  let start = end;
+  while (start > 0 && path.charAt(start - 1) !== "/") {
+    start--;
+  }
+  return path.slice(start, end);
+}
+
+function projectOf(dir: string): string {
+  const tail = "/.kanban";
+  return dir.length > tail.length && dir.slice(dir.length - tail.length) === tail
+    ? dir.slice(0, dir.length - tail.length)
+    : ".";
+}
+
+/** Opens the board for a folder named on the command line, creating the
+    folder's board with the default columns when it has none. */
+export function openOrCreate(path: string): boolean {
+  const dir = boardFolder(path);
+  if (loadBoard(dir) !== null) {
+    return openBoard(dir);
+  }
+  const project = projectOf(dir);
+  if (!access(project) && !mkdir(project)) {
+    error.value = "Cannot create the folder " + project;
     return false;
   }
-  lastPoll = time;
+  let title = baseName(project);
+  if (title === "." || title === "") {
+    const here = env("PWD");
+    title = here === null ? "Board" : baseName(here);
+  }
+  if (!createAndOpen(dir, title)) {
+    return false;
+  }
+  status.value = "Created a board at " + dir;
+  return true;
+}
+
+/** Frame handler: reloads as soon as the folder watch reports a change.
+    The watch read never blocks, so checking every frame is cheap, and a
+    burst of writes between two frames becomes one reload. */
+export function pollBoard(_time: number): boolean {
+  if (watchHandle <= 0) {
+    return false;
+  }
   const changed = pollWatch(watchHandle, 0);
   if (changed.length === 0) {
     return false;
@@ -255,10 +312,16 @@ export function moveCard(key: string, to: string): void {
     reload();
     return;
   }
-  appendLog(boardDir.value, to, moved, OWNER, "moved to " + columnLabel(to));
+  appendLog(
+    boardDir.value,
+    to,
+    moved,
+    OWNER,
+    "moved from " + place.column + " to " + to
+  );
   error.value = "";
   status.value = "Moved to " + columnLabel(to);
-  selected.value = to + "/" + moved;
+  selectOnly(to + "/" + moved);
   if (detail.value === key) {
     detail.value = to + "/" + moved;
   }
@@ -302,7 +365,7 @@ export function commitAdd(): void {
     error.value = "Cannot add the card";
     return;
   }
-  selected.value = column + "/" + id;
+  selectOnly(column + "/" + id);
   status.value = "Added " + id;
   reload();
 }
@@ -343,6 +406,7 @@ export function saveTitle(key: string, text: string): string {
   if (selected.value === key) {
     selected.value = renamed;
   }
+  selection.value = selection.value.map((item) => (item === key ? renamed : item));
   if (detail.value === key) {
     detail.value = renamed;
   }
@@ -411,18 +475,20 @@ export function archiveDone(): void {
 export const detailTitle = signal("");
 export const detailBody = signal("");
 export const detailLog = signal("");
+export const detailReply = signal("");
 
 export function openDetail(key: string): void {
   const card = findCard(key);
   if (card === null) {
     return;
   }
-  selected.value = key;
+  selectOnly(key);
   detail.value = key;
   detailTitle.value = titleLine(key);
   detailBody.value = bodyText(card);
   detailLog.value = "";
-  focus("kanban-detail-title");
+  detailReply.value = "";
+  focus(wantsReply(card) ? "kanban-detail-reply" : "kanban-detail-title");
 }
 
 /** Saves the detail view's title and description; unchanged parts are not
@@ -456,4 +522,103 @@ export function showOpener(): void {
 export function hideOpener(): void {
   openerVisible.value = false;
   focus("kanban-view");
+}
+
+// ---- Selection
+
+export function isSelected(key: string): boolean {
+  const keys = selection.value;
+  for (let at = 0; at < keys.length; at++) {
+    if (keys[at] === key) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function selectOnly(key: string): void {
+  selected.value = key;
+  selection.value = key === "" ? noKeys() : [key];
+}
+
+export function clearSelection(): void {
+  selectOnly("");
+}
+
+export function toggleSelect(key: string): void {
+  const kept: string[] = [];
+  const keys = selection.value;
+  for (let at = 0; at < keys.length; at++) {
+    if (keys[at] !== key) {
+      kept.push(keys[at]);
+    }
+  }
+  if (kept.length === keys.length) {
+    kept.push(key);
+  }
+  selected.value = key;
+  selection.value = kept;
+}
+
+/** Selects the visible cards between the focused card and KEY when both are
+    in one column; otherwise selects KEY alone. */
+export function selectRange(key: string): void {
+  const from = selected.value;
+  const place = splitKey(key);
+  const column = findColumn(place.column);
+  if (from === "" || column === null || splitKey(from).column !== place.column) {
+    selectOnly(key);
+    return;
+  }
+  const cards = visibleCards(column);
+  let first = -1;
+  let last = -1;
+  for (let at = 0; at < cards.length; at++) {
+    const item = cardKey(cards[at]);
+    if (item === from || item === key) {
+      if (first < 0) {
+        first = at;
+      }
+      last = at;
+    }
+  }
+  const keys: string[] = [];
+  for (let at = first; at >= 0 && at <= last; at++) {
+    keys.push(cardKey(cards[at]));
+  }
+  selection.value = keys;
+}
+
+/** Selects every visible card of a column. */
+export function selectColumn(dir: string): void {
+  const column = findColumn(dir);
+  if (column === null) {
+    return;
+  }
+  const cards = visibleCards(column);
+  const keys: string[] = [];
+  for (let at = 0; at < cards.length; at++) {
+    keys.push(cardKey(cards[at]));
+  }
+  selection.value = keys;
+  selected.value = keys.length > 0 ? keys[0] : "";
+}
+
+/** The selected cards that are in To Do, for starting a task. */
+export function selectedTodo(): string[] {
+  const keys = selection.value;
+  const todo: string[] = [];
+  for (let at = 0; at < keys.length; at++) {
+    if (splitKey(keys[at]).column === "todo" && findCard(keys[at]) !== null) {
+      todo.push(keys[at]);
+    }
+  }
+  return todo;
+}
+
+// ---- Replies to Waiting cards
+
+/** A card the owner is asked about: in Waiting, or addressed to @owner. */
+export function wantsReply(card: Card): boolean {
+  return card.column === "waiting" || card.agent === OWNER;
 }

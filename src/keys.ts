@@ -8,7 +8,11 @@ import {
   editing,
   openDetail,
   openerVisible,
+  replyFor,
+  clearSelection,
   reload,
+  selectColumn,
+  selectOnly,
   selected,
   shiftCard,
   showOpener,
@@ -20,7 +24,8 @@ import {
 
 // Board keyboard: arrows select, Ctrl+Left/Right move the selected card to
 // the neighbouring column, Enter opens it, F2 edits its title, N adds a card
-// to the selected column, Ctrl+O opens another board and F5 reloads.
+// to the selected column, Ctrl+A selects the whole column, Escape clears the
+// selection, Ctrl+O opens another board and F5 reloads.
 
 function position(current: Board, key: string): { column: number; row: number } {
   const place = splitKey(key);
@@ -47,7 +52,7 @@ function selectAt(current: Board, column: number, row: number): void {
     return;
   }
   const clamped = row < 0 ? 0 : row >= cards.length ? cards.length - 1 : row;
-  selected.value = cardKey(cards[clamped]);
+  selectOnly(cardKey(cards[clamped]));
 }
 
 function firstCard(current: Board): void {
@@ -94,6 +99,7 @@ export function handleKey(event: KeyEvent): boolean {
     detail.value !== "" ||
     editing.value !== "" ||
     adding.value !== "" ||
+    replyFor.value !== "" ||
     openerVisible.value
   ) {
     return false;
@@ -125,8 +131,12 @@ export function handleKey(event: KeyEvent): boolean {
     startAdding(column);
     return true;
   }
+  if (event.ctrlKey && (event.key === "a" || event.key === "A")) {
+    selectColumn(key !== "" ? splitKey(key).column : current.columns[0].dir);
+    return true;
+  }
   if (event.key === "Escape") {
-    selected.value = "";
+    clearSelection();
     return true;
   }
   return false;

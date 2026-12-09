@@ -8,12 +8,15 @@ import {
   detail,
   detailBody,
   detailLog,
+  detailReply,
   detailTitle,
   findCard,
   moveCard,
   saveDetail,
-  splitKey
+  splitKey,
+  wantsReply
 } from "./store";
+import { sendDetailReply } from "./harmony";
 
 // The card detail view: the title line with its fields, the description and
 // checklist as plain text, the column, and the card's log with a field to
@@ -61,6 +64,47 @@ function cardTitle(): string {
 function DetailColumn(): Element {
   const card = detailCard();
   return card === null ? <div /> : <ColumnSelect cardKey={detail.value} />;
+}
+
+function asksOwner(): boolean {
+  const card = detailCard();
+  return card !== null && wantsReply(card);
+}
+
+// The owner's answer to a Waiting card or an @owner question. Harmony
+// records it as the card's last "owner:" log line and returns the card to
+// the agent.
+function ReplyBox(): Element {
+  return (
+    <div className="kanban-detail-reply">
+      <div className="mui-subtitle kanban-log-heading">Reply to the agent</div>
+      <div className="kanban-log-add">
+        <input
+          id="kanban-detail-reply"
+          className="kanban-detail-input"
+          placeholder="Your answer"
+          value={detailReply.value}
+          onInput={(value) => {
+            detailReply.value = value;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              sendDetailReply();
+              return true;
+            }
+            return false;
+          }}
+        />
+        <button
+          className="mui-filled"
+          disabled={detailReply.value === ""}
+          onClick={() => sendDetailReply()}
+        >
+          Send reply
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function DetailLog(): Element {
@@ -114,6 +158,7 @@ export function DetailDialog(): Element {
         />
         <div className="mui-subtitle kanban-log-heading">Log</div>
         {detail.value === "" ? <div /> : <DetailLog />}
+        {asksOwner() ? <ReplyBox /> : <div />}
         <div className="kanban-log-add">
           <input
             id="kanban-detail-log"

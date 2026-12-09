@@ -8,50 +8,35 @@ import "ziran/mui/platform.css";
 import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
-import { argv } from "ziran/process/process";
 import { BoardView, StatusBar, ToolBar } from "./board";
 import { DetailDialog } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
-import { openBoard, pollBoard, showOpener } from "./store";
+import { folderArgument } from "./command-line";
+import { loadRuntimes } from "./harmony";
+import { openBoard, openOrCreate, pollBoard, showOpener } from "./store";
 
 // Screen composition: the toolbar, the columns and the status bar in one
-// flex column, with the card detail and open dialogs above them. The board
-// folder is the last command-line argument, or .kanban in the current folder.
-
-const appearance = systemTheme();
+// flex column, with the card detail and open dialogs above them. A folder on
+// the command line opens its board, creating it when missing; without one
+// the app opens .kanban in the current folder.
 
 let booted = false;
-
-function startingPath(): string {
-  const words = argv();
-  if (words.length > 1) {
-    const last = words[words.length - 1];
-    const tail = ".zx";
-    if (last.length < tail.length || last.slice(last.length - tail.length) !== tail) {
-      return last;
-    }
-  }
-  return ".kanban";
-}
 
 function boot(): boolean {
   if (booted) {
     return false;
   }
   booted = true;
-  if (!openBoard(startingPath())) {
+  const folder = folderArgument();
+  const opened = folder === "" ? openBoard(".kanban") : openOrCreate(folder);
+  if (opened) {
+    loadRuntimes();
+  } else {
     showOpener();
   }
   focus("kanban-view");
   return true;
-}
-
-function frame(time: number): boolean {
-  const themeChanged = appearance.frame(time);
-  const booting = boot();
-  const changed = pollBoard(time);
-  return themeChanged || booting || changed;
 }
 
 // The native CSS has no viewport units, so the root takes the window size.
@@ -60,7 +45,16 @@ function rootSize(): string {
   return ";width:" + size.width + "px;height:" + size.height + "px";
 }
 
+// The system theme is read only when the window is built, so the agent
+// commands never probe the desktop.
 export function App(): Element {
+  const appearance = systemTheme();
+  function frame(time: number): boolean {
+    const themeChanged = appearance.frame(time);
+    const booting = boot();
+    const changed = pollBoard(time);
+    return themeChanged || booting || changed;
+  }
   return (
     <div
       id="kanban-view"

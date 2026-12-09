@@ -3,6 +3,7 @@ import type { Element, PointerEvent } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
 import { Popover } from "ziran/ui/popover";
 import { LinearProgress } from "ziran/mui/linear-progress";
+import { Menu } from "ziran/mui/menu";
 import type { Card, Column } from "ziran/kanban/kanban";
 import {
   addText,
@@ -23,14 +24,32 @@ import {
   filterTag,
   filterValues,
   findCard,
+  isSelected,
   moveCard,
   openDetail,
+  replyFor,
+  replyText,
+  selectColumn,
+  selectOnly,
+  selectRange,
   selected,
+  selectedTodo,
+  selection,
+  clearSelection,
   showOpener,
   startAdding,
   status,
+  toggleSelect,
   visibleCards
 } from "./store";
+import {
+  chooseRuntime,
+  harmonyAvailable,
+  runtime,
+  runtimes,
+  sendBoardReply,
+  startTask
+} from "./harmony";
 
 // The board: a toolbar with the board name and filters, one column per
 // column folder with its WIP limit, and the cards. Cards are dragged between
@@ -42,6 +61,26 @@ interface DragPoint {
 }
 
 export const dropColumn = signal("");
+
+// Fixed chrome heights; the columns take the rest of the window. They must
+// match .kanban-toolbar and .kanban-footer in kanban.css.
+const TOOLBAR_HEIGHT = 64;
+const STATUS_HEIGHT = 44;
+const BOARD_PADDING = 12;
+
+// Chips longer than this are cut with an ellipsis and show a hover label.
+const CHIP_CHARS = 22;
+// Titles longer than about three lines end with an ellipsis.
+const TITLE_CHARS = 84;
+
+interface HoverLabel {
+  text: string;
+  x: number;
+  y: number;
+}
+
+const noHover: HoverLabel = { text: "", x: 0, y: 0 };
+const hover = signal(noHover);
 
 function columnAt(point: DragPoint): string {
   const current = board.value;
@@ -64,12 +103,21 @@ function columnAt(point: DragPoint): string {
   return "";
 }
 
+// The modifier keys of the press that started the current tap.
+let tapCtrl = false;
+let tapShift = false;
+
 export const drag = dragGesture({
   tap: (key: string) => {
-    if (selected.value === key) {
+    replyFor.value = "";
+    if (tapCtrl) {
+      toggleSelect(key);
+    } else if (tapShift) {
+      selectRange(key);
+    } else if (selected.value === key && selection.value.length === 1) {
       openDetail(key);
     } else {
-      selected.value = key;
+      selectOnly(key);
     }
   },
   move: (_key: string, point: DragPoint) => {
@@ -174,12 +222,48 @@ export function ToolBar(): Element {
   );
 }
 
+function showHover(text: string, event: PointerEvent): boolean {
+  if (text.length <= CHIP_CHARS) {
+    return false;
+  }
+  hover.value = { text: text, x: event.clientX, y: event.clientY };
+  return true;
+}
+
+function hideHover(): boolean {
+  if (hover.value.text === "") {
+    return false;
+  }
+  hover.value = noHover;
+  return true;
+}
+
+// One chip: a single line that never breaks inside itself. Long text ends
+// with an ellipsis and its full text shows while hovered.
+function Chip(props: { className: string; text: string; onPick: () => void }): Element {
+  const text = props.text;
+  return (
+    <div
+      className={"kanban-chip " + props.className}
+      title={text}
+      onPointerEnter={(event) => showHover(text, event)}
+      onPointerLeave={() => hideHover()}
+      onClick={() => {
+        props.onPick();
+        return true;
+      }}
+    >
+      {text}
+    </div>
+  );
+}
+
 function Chips(props: { card: Card }): Element {
   const card = props.card;
   const chips: Element[] = [];
   if (card.priority > 0) {
     chips.push(
-      <div className={"mui-chip kanban-priority kanban-priority-" + card.priority}>
+      <div className={"kanban-priority kanban-priority-" + card.priority}>
         {"!" + card.priority}
       </div>
     );
@@ -187,49 +271,50 @@ function Chips(props: { card: Card }): Element {
   if (card.project !== null) {
     const project = card.project;
     chips.push(
-      <div
-        className="mui-chip kanban-chip-project"
-        onClick={() => {
+      <Chip
+        className="kanban-chip-project"
+        text={"+" + project}
+        onPick={() => {
           filterProject.value = project;
-          return true;
         }}
-      >
-        {"+" + project}
-      </div>
+      />
     );
   }
   if (card.agent !== null) {
     const agent = card.agent;
     chips.push(
-      <div
-        className="mui-chip kanban-chip-agent"
-        onClick={() => {
+      <Chip
+        className="kanban-chip-agent"
+        text={"@" + agent}
+        onPick={() => {
           filterAgent.value = agent;
-          return true;
         }}
-      >
-        {"@" + agent}
-      </div>
+      />
     );
   }
   for (let at = 0; at < card.tags.length; at++) {
     const tag = card.tags[at];
     chips.push(
-      <div
-        className="mui-chip kanban-chip-tag"
-        onClick={() => {
+      <Chip
+        className="kanban-chip-tag"
+        text={"#" + tag}
+        onPick={() => {
           filterTag.value = tag;
-          return true;
         }}
-      >
-        {"#" + tag}
-      </div>
+      />
     );
   }
   if (card.due !== null) {
-    chips.push(<div className="mui-chip kanban-chip-due">{"due " + card.due}</div>);
+    chips.push(<div className="kanban-chip kanban-chip-due">{"due " + card.due}</div>);
   }
   return <div className="kanban-chips">{chips}</div>;
+}
+
+function shortTitle(card: Card): string {
+  const title = card.title === "" ? card.id : card.title;
+  return title.length > TITLE_CHARS
+    ? title.slice(0, TITLE_CHARS - 1) + "\u2026"
+    : title;
 }
 
 function Progress(props: { card: Card }): Element {
@@ -261,13 +346,15 @@ function CardView(props: { card: Card }): Element {
   const isEditing = editing.value === key;
   const classes =
     "mui-card kanban-card" +
-    (selected.value === key ? " kanban-selected" : "") +
+    (isSelected(key) ? " kanban-selected" : "") +
     (drag.active.value === key && drag.moving.value ? " kanban-dragging" : "");
   return (
     <div
       id={"kanban-card-" + key}
       className={classes}
       onPointerDown={(event) => {
+        tapCtrl = event.ctrlKey;
+        tapShift = event.shiftKey;
         if (!isEditing) {
           beginDrag(key, event);
         }
@@ -277,8 +364,8 @@ function CardView(props: { card: Card }): Element {
       onPointerCancel={drag.cancel}
       onClick={(event) => drag.click(key, event)}
     >
-      <div className="kanban-card-title" when={!isEditing}>
-        {card.title === "" ? card.id : card.title}
+      <div className="kanban-card-title" title={card.title} when={!isEditing}>
+        {shortTitle(card)}
       </div>
       <input
         id="kanban-edit-title"
@@ -304,6 +391,68 @@ function CardView(props: { card: Card }): Element {
       <Progress card={card} />
     </div>
   );
+}
+
+// While a reply field is active the board's letter shortcuts stand down.
+function startReply(key: string): void {
+  if (replyFor.value !== key) {
+    replyFor.value = key;
+    replyText.value = "";
+  }
+}
+
+// A Waiting card with the owner's reply field under it. Harmony records the
+// reply and returns the card to its agent.
+function WaitingCard(props: { card: Card }): Element {
+  const key = cardKey(props.card);
+  return (
+    <div className="kanban-waiting">
+      <CardView card={props.card} />
+      <div className="kanban-reply-row">
+        <input
+          id={"kanban-reply-" + key}
+          className="kanban-reply-input"
+          placeholder="Reply"
+          value={replyFor.value === key ? replyText.value : ""}
+          onInput={(value) => {
+            startReply(key);
+            replyText.value = value;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              sendBoardReply(key);
+              return true;
+            }
+            if (event.key === "Escape") {
+              replyFor.value = "";
+              replyText.value = "";
+              return true;
+            }
+            startReply(key);
+            return false;
+          }}
+        />
+        <button
+          className="mui-tonal kanban-reply-send"
+          disabled={replyFor.value !== key || replyText.value === ""}
+          onClick={() => sendBoardReply(key)}
+        >
+          Send
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export const menuColumn = signal("");
+
+function columnAction(dir: string, id: string): void {
+  menuColumn.value = "";
+  if (id === "select") {
+    selectColumn(dir);
+  } else if (id === "add") {
+    startAdding(dir);
+  }
 }
 
 function AddField(props: { column: string }): Element {
@@ -343,7 +492,9 @@ function ColumnView(props: { column: Column }): Element {
   return (
     <div
       id={"kanban-column-" + column.dir}
+      key={column.dir}
       className={"kanban-column" + (target ? " kanban-drop-target" : "")}
+      style={"height:" + columnHeight() + "px"}
     >
       <div
         className={
@@ -361,14 +512,34 @@ function ColumnView(props: { column: Column }): Element {
         >
           +
         </button>
+        <Menu
+          id={"kanban-menu-" + column.dir}
+          label={() => "\u22ef"}
+          triggerClassName="mui-icon-button kanban-menu"
+          open={() => menuColumn.value === column.dir}
+          onOpenChange={(open) => {
+            menuColumn.value = open ? column.dir : "";
+          }}
+          items={() => [
+            { id: "select", label: "Select all  Ctrl+A" },
+            { id: "add", label: "Add a card  N" }
+          ]}
+          onSelect={(id) => columnAction(column.dir, id)}
+          placement="bottom-end"
+          width={200}
+        />
       </div>
-      <div className="kanban-cards">
+      <div id={"kanban-cards-" + column.dir} key={column.dir} className="kanban-cards">
         <div when={adding.value === column.dir}>
           <AddField column={column.dir} />
         </div>
-        {cards.map((card) => (
-          <CardView card={card} />
-        ))}
+        {cards.map((card) =>
+          column.dir === "waiting" ? (
+            <WaitingCard card={card} />
+          ) : (
+            <CardView card={card} />
+          )
+        )}
       </div>
     </div>
   );
@@ -405,6 +576,30 @@ function DragPreview(): Element {
   );
 }
 
+function hoverPosition(): DragPoint {
+  const size = viewport();
+  const x = Math.min(hover.value.x + 8, size.width - PREVIEW_WIDTH - 8);
+  const y = Math.min(hover.value.y + 16, size.height - 48);
+  return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+
+function HoverPopover(): Element {
+  return (
+    <Popover
+      id="kanban-hover"
+      className="kanban-hover"
+      open={() => hover.value.text !== "" && !drag.moving.value}
+      position={hoverPosition}
+      width={PREVIEW_WIDTH}
+      onClose={() => {
+        hideHover();
+      }}
+    >
+      <div className="kanban-hover-text">{hover.value.text}</div>
+    </Popover>
+  );
+}
+
 function EmptyBoard(): Element {
   return (
     <div className="kanban-empty">
@@ -416,10 +611,18 @@ function EmptyBoard(): Element {
   );
 }
 
+function boardHeight(): number {
+  return Math.max(120, viewport().height - TOOLBAR_HEIGHT - STATUS_HEIGHT);
+}
+
+function columnHeight(): number {
+  return boardHeight() - 2 * BOARD_PADDING;
+}
+
 function Columns(): Element {
   const current = board.value;
   return (
-    <div className="kanban-columns">
+    <div className="kanban-columns" style={"height:" + boardHeight() + "px"}>
       {current === null
         ? []
         : current.columns.map((column) => <ColumnView column={column} />)}
@@ -434,18 +637,70 @@ export function BoardView(): Element {
     <div className="kanban-board" onFrame={(time) => drag.frame(time)}>
       {board.value === null ? <EmptyBoard /> : <Columns />}
       <DragPreview />
+      <HoverPopover />
+    </div>
+  );
+}
+
+function selectionCount(): string {
+  const count = selection.value.length;
+  return count === 1 ? "1 card selected" : count + " cards selected";
+}
+
+function RuntimePicker(): Element {
+  return (
+    <select
+      id="kanban-runtime"
+      className="kanban-filter"
+      aria-label="Agent runtime"
+      value={runtime.value}
+      onChange={(value) => chooseRuntime(value)}
+    >
+      {runtimes.value.map((item) => (
+        <option value={item.id}>{item.label}</option>
+      ))}
+    </select>
+  );
+}
+
+// The selected cards, and "Start task" for selected To Do cards: Harmony
+// starts one task with the chosen runtime and moves the cards itself.
+function SelectionBar(): Element {
+  return (
+    <div className="kanban-selection">
+      <div className="mui-body kanban-selection-count">{selectionCount()}</div>
+      <button className="mui-text" onClick={() => clearSelection()}>
+        Clear
+      </button>
+      <div className="kanban-start" when={selectedTodo().length > 0}>
+        {harmonyAvailable.value ? (
+          <RuntimePicker />
+        ) : (
+          <div className="mui-caption kanban-muted">Harmony isn't available</div>
+        )}
+        <button
+          className="mui-filled"
+          disabled={!harmonyAvailable.value || runtime.value === ""}
+          onClick={() => startTask()}
+        >
+          {"Start task (" + selectedTodo().length + ")"}
+        </button>
+      </div>
     </div>
   );
 }
 
 export function StatusBar(): Element {
   return (
-    <div
-      className={
-        "kanban-status mui-caption" + (error.value !== "" ? " kanban-error" : "")
-      }
-    >
-      {error.value !== "" ? error.value : status.value}
+    <div className="kanban-footer">
+      {selection.value.length > 0 ? <SelectionBar /> : <div />}
+      <div
+        className={
+          "kanban-status mui-caption" + (error.value !== "" ? " kanban-error" : "")
+        }
+      >
+        {error.value !== "" ? error.value : status.value}
+      </div>
     </div>
   );
 }
