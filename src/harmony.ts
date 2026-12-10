@@ -7,6 +7,7 @@ import {
   clearSelection,
   error,
   findCard,
+  followCard,
   openDetail,
   selectedTodo,
   status
@@ -322,7 +323,14 @@ export function sendChat(key: string): void {
   chatInput.value = "";
   chatState.value = "";
   status.value = "Message sent";
-  loadChat(key, false);
+  const parsed = parseJson(answer.body);
+  const moved = parsed.ok ? text(field(parsed.value, "card")) : "";
+  let current = key;
+  if (moved !== "" && moved !== key) {
+    followCard(key, moved);
+    current = moved;
+  }
+  loadChat(current, false);
 }
 
 /** A card talks to a task when it has an agent session, a task link or is

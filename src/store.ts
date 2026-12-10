@@ -556,6 +556,16 @@ export function addDetailLog(): void {
   detailLog.value = "";
 }
 
+/** Keeps the modal, focus and selection on a card that Harmony moved or
+    renamed: FROM and TO are column/file keys. */
+export function followCard(from: string, to: string): void {
+  reload();
+  followMove(from, to);
+  if (detail.value === from) {
+    detail.value = to;
+  }
+}
+
 export function closeDetail(): void {
   detail.value = "";
   focus("kanban-view");
