@@ -12,6 +12,7 @@ const SECTION_GAP = 8;
 const LINE = 20;
 const TITLE_LINES = 3;
 const CHIP_ROW_GAP = 4;
+const CHIP_ROWS = 3;
 const CHIP_GAP = 6;
 const CHIP_PADDING = 16;
 const CHIP_CHAR = 7.6;
@@ -132,7 +133,41 @@ export function chipLayout(card: Card): ChipSpec[][] {
   if (row.length > 0) {
     rows.push(row);
   }
-  return rows;
+  return capRows(rows, chips.length);
+}
+
+/** At most CHIP_ROWS rows; the last one ends with a "+N" chip for the rest. */
+function capRows(rows: ChipSpec[][], total: number): ChipSpec[][] {
+  if (rows.length <= CHIP_ROWS) {
+    return rows;
+  }
+  const kept: ChipSpec[][] = [];
+  let shown = 0;
+  for (let at = 0; at < CHIP_ROWS; at++) {
+    kept.push(rows[at]);
+    shown += rows[at].length;
+  }
+  const last = kept[CHIP_ROWS - 1];
+  const more = chip("more", "", "", CHIP_MAX);
+  let used = 0;
+  const fitted: ChipSpec[] = [];
+  for (let at = 0; at < last.length; at++) {
+    const rest = total - (shown - last.length + fitted.length);
+    const label = "+" + rest;
+    const room =
+      CARD_TEXT_WIDTH - Math.ceil(label.length * CHIP_CHAR) - CHIP_PADDING - CHIP_GAP;
+    if (used + (fitted.length > 0 ? CHIP_GAP : 0) + last[at].width > room) {
+      break;
+    }
+    used += (fitted.length > 0 ? CHIP_GAP : 0) + last[at].width;
+    fitted.push(last[at]);
+  }
+  const hidden = total - (shown - last.length + fitted.length);
+  more.text = "+" + hidden;
+  more.width = Math.ceil(more.text.length * CHIP_CHAR) + CHIP_PADDING;
+  fitted.push(more);
+  kept[CHIP_ROWS - 1] = fitted;
+  return kept;
 }
 
 export function chipsHeight(rows: number): number {

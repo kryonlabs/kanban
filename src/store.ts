@@ -248,41 +248,82 @@ export function visibleCards(column: Column): Card[] {
   return shown;
 }
 
-function addUnique(list: string[], value: string | null): void {
+export interface FilterValue {
+  value: string;
+  count: number;
+}
+
+function noValues(): FilterValue[] {
+  return [];
+}
+
+function countValue(list: FilterValue[], value: string | null): void {
   if (value === null || value === "") {
     return;
   }
   for (let at = 0; at < list.length; at++) {
-    if (list[at] === value) {
+    if (list[at].value === value) {
+      list[at].count++;
       return;
     }
   }
-  list.push(value);
+  list.push({ value: value, count: 1 });
 }
 
-/** Every project, agent or tag on the board, for the filter menus. */
-export function filterValues(kind: string): string[] {
-  const values: string[] = [];
-  const current = board.value;
-  if (current === null) {
-    return values;
+/** Most used first; equal counts keep board order. */
+function byUse(list: FilterValue[]): FilterValue[] {
+  const sorted: FilterValue[] = [];
+  for (let at = 0; at < list.length; at++) {
+    const item = list[at];
+    let place = sorted.length;
+    while (place > 0 && sorted[place - 1].count < item.count) {
+      place--;
+    }
+    sorted.push(item);
+    for (let move = sorted.length - 1; move > place; move--) {
+      sorted[move] = sorted[move - 1];
+    }
+    sorted[place] = item;
   }
-  for (let at = 0; at < current.columns.length; at++) {
-    const cards = current.columns[at].cards;
-    for (let index = 0; index < cards.length; index++) {
-      const card = cards[index];
-      if (kind === "project") {
-        addUnique(values, card.project);
-      } else if (kind === "agent") {
-        addUnique(values, card.agent);
-      } else {
-        for (let tag = 0; tag < card.tags.length; tag++) {
-          addUnique(values, card.tags[tag]);
+  return sorted;
+}
+
+let valuesBoard = noBoard();
+let projectValues = noValues();
+let agentValues = noValues();
+let tagValues = noValues();
+
+/** Every project, agent or tag on the board with how many cards use it,
+    most used first. Counted once per loaded board. */
+export function filterValues(kind: string): FilterValue[] {
+  const current = board.value;
+  if (current !== valuesBoard) {
+    valuesBoard = current;
+    const projects = noValues();
+    const agents = noValues();
+    const tags = noValues();
+    if (current !== null) {
+      for (let at = 0; at < current.columns.length; at++) {
+        const cards = current.columns[at].cards;
+        for (let index = 0; index < cards.length; index++) {
+          const card = cards[index];
+          countValue(projects, card.project);
+          countValue(agents, card.agent);
+          for (let tag = 0; tag < card.tags.length; tag++) {
+            countValue(tags, card.tags[tag]);
+          }
         }
       }
     }
+    projectValues = byUse(projects);
+    agentValues = byUse(agents);
+    tagValues = byUse(tags);
   }
-  return values;
+  return kind === "project"
+    ? projectValues
+    : kind === "agent"
+      ? agentValues
+      : tagValues;
 }
 
 export function clearFilters(): void {

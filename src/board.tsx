@@ -4,6 +4,7 @@ import { dragGesture } from "ziran/ui/drag";
 import { Popover } from "ziran/ui/popover";
 import { LinearProgress } from "ziran/mui/linear-progress";
 import { Menu } from "ziran/mui/menu";
+import { FilterPicker } from "./picker";
 import {
   cardHeight,
   cardWindow,
@@ -48,6 +49,7 @@ import {
   toggleSelect,
   visibleCards
 } from "./store";
+import type { Runtime } from "./harmony";
 import {
   chooseRuntime,
   harmonyAvailable,
@@ -134,30 +136,6 @@ export const drag = dragGesture({
   }
 });
 
-function FilterSelect(props: {
-  id: string;
-  label: string;
-  kind: string;
-  prefix: string;
-  value: () => string;
-  onChange: (value: string) => void;
-}): Element {
-  return (
-    <select
-      id={props.id}
-      className="kanban-filter"
-      aria-label={props.label}
-      value={props.value()}
-      onChange={props.onChange}
-    >
-      <option value="">{props.label}</option>
-      {filterValues(props.kind).map((value) => (
-        <option value={value}>{props.prefix + value}</option>
-      ))}
-    </select>
-  );
-}
-
 function boardTitle(): string {
   const current = board.value;
   return current === null ? "Kanban" : current.title;
@@ -177,30 +155,30 @@ export function ToolBar(): Element {
         <div className="mui-caption kanban-board-path">{boardDir.value}</div>
       </div>
       <div className="kanban-grow" />
-      <FilterSelect
+      <FilterPicker
         id="kanban-filter-project"
         label="All projects"
-        kind="project"
+        values={() => filterValues("project")}
         prefix="+"
         value={() => filterProject.value}
         onChange={(value) => {
           filterProject.value = value;
         }}
       />
-      <FilterSelect
+      <FilterPicker
         id="kanban-filter-agent"
         label="All agents"
-        kind="agent"
+        values={() => filterValues("agent")}
         prefix="@"
         value={() => filterAgent.value}
         onChange={(value) => {
           filterAgent.value = value;
         }}
       />
-      <FilterSelect
+      <FilterPicker
         id="kanban-filter-tag"
         label="All tags"
-        kind="tag"
+        values={() => filterValues("tag")}
         prefix="#"
         value={() => filterTag.value}
         onChange={(value) => {
@@ -713,6 +691,16 @@ function selectionCount(): string {
   return count === 1 ? "1 card selected" : count + " cards selected";
 }
 
+// Harmony lists a handful of runtimes; the picker still renders at most 50.
+function firstRuntimes(): Runtime[] {
+  const shown: Runtime[] = [];
+  const all = runtimes.value;
+  for (let at = 0; at < all.length && at < 50; at++) {
+    shown.push(all[at]);
+  }
+  return shown;
+}
+
 function RuntimePicker(): Element {
   return (
     <select
@@ -722,7 +710,7 @@ function RuntimePicker(): Element {
       value={runtime.value}
       onChange={(value) => chooseRuntime(value)}
     >
-      {runtimes.value.map((item) => (
+      {firstRuntimes().map((item) => (
         <option value={item.id}>{item.label}</option>
       ))}
     </select>

@@ -20,6 +20,7 @@ import {
   startEditing,
   visibleCards
 } from "./store";
+import { openPicker } from "./picker";
 
 // Board keyboard: arrows select, Ctrl+Left/Right move the selected card to
 // the neighbouring column, Enter opens it, F2 edits its title, N adds a card
@@ -98,7 +99,8 @@ export function handleKey(event: KeyEvent): boolean {
     detail.value !== "" ||
     editing.value !== "" ||
     adding.value !== "" ||
-    openerVisible.value
+    openerVisible.value ||
+    openPicker.value !== ""
   ) {
     return false;
   }

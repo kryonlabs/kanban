@@ -1,11 +1,13 @@
 import { parseJson, readData, signal, writeData } from "ziran";
 import { service } from "ziran/host";
+import type { Card } from "ziran/kanban/kanban";
 import {
+  OWNER,
   boardDir,
   clearSelection,
-  detail,
-  detailReply,
   error,
+  findCard,
+  openDetail,
   selectedTodo,
   status
 } from "./store";
@@ -19,7 +21,8 @@ import {
 //
 //   GET  /v1/kanban/runtimes?board=<.kanban>  -> {ok, runtimes:[{id,label}]}
 //   POST /v1/kanban/start  {"board","cards":["todo/x.txt"],"runtime"}
-//   POST /v1/kanban/reply  {"board","card":"waiting/x.txt","text"}
+//   GET  /v1/kanban/chat?board=&card=[&before=]  -> {messages, before, session}
+//   POST /v1/kanban/chat  {"board","card","text"}
 // 202 means Harmony accepted the request.
 
 export interface Runtime {
@@ -177,15 +180,15 @@ export function chooseRuntime(id: string): void {
   writeData("kanban", "runtime", id);
 }
 
-/** Starts one Harmony task for the selected To Do cards. */
-export function startTask(): void {
-  const cards = selectedTodo();
+/** Starts one Harmony task for CARDS with the chosen runtime. Harmony
+    moves the cards itself; the board follows its file changes. */
+export function startTaskFor(cards: string[]): boolean {
   if (cards.length === 0) {
-    return;
+    return false;
   }
   if (runtime.value === "") {
     error.value = "Harmony is not available; no runtime to start the task with";
-    return;
+    return false;
   }
   const answer = call(
     "POST",
@@ -194,7 +197,7 @@ export function startTask(): void {
   );
   if (!accepted(answer)) {
     error.value = failure(answer);
-    return;
+    return false;
   }
   const parsed = parseJson(answer.body);
   const session = parsed.ok ? text(field(parsed.value, "session")) : "";
@@ -205,30 +208,143 @@ export function startTask(): void {
     " for " +
     cards.length +
     (cards.length === 1 ? " card" : " cards");
-  clearSelection();
-}
-
-/** Sends the owner's reply to a card through Harmony; true when accepted. */
-export function sendReply(key: string, reply: string): boolean {
-  if (key === "" || reply === "") {
-    return false;
-  }
-  const answer = call(
-    "POST",
-    "/v1/kanban/reply",
-    JSON.stringify({ board: boardDir.value, card: key, text: reply })
-  );
-  if (!accepted(answer)) {
-    error.value = failure(answer);
-    return false;
-  }
-  error.value = "";
-  status.value = "Reply sent";
   return true;
 }
 
-export function sendDetailReply(): void {
-  if (sendReply(detail.value, detailReply.value)) {
-    detailReply.value = "";
+/** Starts one Harmony task for the selected To Do cards. */
+export function startTask(): void {
+  if (startTaskFor(selectedTodo())) {
+    clearSelection();
+  }
+}
+
+// ---- Chat with a card's task
+
+export interface ChatMessage {
+  id: string;
+  role: string;
+  text: string;
+  at: string;
+}
+
+function noMessages(): ChatMessage[] {
+  return [];
+}
+
+export const chatCard = signal("");
+export const chatMessages = signal(noMessages());
+export const chatBefore = signal(0);
+export const chatSession = signal("");
+export const chatState = signal("");
+export const chatInput = signal("");
+
+function readMessages(value: unknown): ChatMessage[] {
+  const list = field(value, "messages");
+  const messages: ChatMessage[] = [];
+  if (Array.isArray(list)) {
+    for (let at = 0; at < list.length; at++) {
+      const item = list[at];
+      const body = text(field(item, "text"));
+      if (body !== "") {
+        messages.push({
+          id: text(field(item, "id")),
+          role: text(field(item, "role")),
+          text: body,
+          at: text(field(item, "at"))
+        });
+      }
+    }
+  }
+  return messages;
+}
+
+/** Loads the newest page of the card's task conversation, or the page
+    before the loaded messages when EARLIER is set. */
+export function loadChat(key: string, earlier: boolean): void {
+  if (key === "") {
+    return;
+  }
+  if (chatCard.value !== key) {
+    chatCard.value = key;
+    chatMessages.value = noMessages();
+    chatBefore.value = 0;
+    chatSession.value = "";
+    chatInput.value = "";
+  }
+  let path = "/v1/kanban/chat?board=" + encode(boardDir.value) + "&card=" + encode(key);
+  if (earlier && chatBefore.value > 0) {
+    path += "&before=" + chatBefore.value;
+  }
+  const answer = call("GET", path, "");
+  if (!accepted(answer)) {
+    chatState.value = failure(answer);
+    return;
+  }
+  const parsed = parseJson(answer.body);
+  if (!parsed.ok) {
+    chatState.value = "Harmony sent an invalid conversation";
+    return;
+  }
+  const page = readMessages(parsed.value);
+  const before = field(parsed.value, "before");
+  chatBefore.value = typeof before === "number" ? before : 0;
+  chatSession.value = text(field(parsed.value, "session"));
+  chatState.value = "";
+  if (earlier) {
+    const merged: ChatMessage[] = [];
+    for (let at = 0; at < page.length; at++) {
+      merged.push(page[at]);
+    }
+    for (let at = 0; at < chatMessages.value.length; at++) {
+      merged.push(chatMessages.value[at]);
+    }
+    chatMessages.value = merged;
+  } else {
+    chatMessages.value = page;
+  }
+}
+
+/** Sends the owner's message to the card's task and reloads the chat. */
+export function sendChat(key: string): void {
+  const message = chatInput.value;
+  if (key === "" || message === "") {
+    return;
+  }
+  const answer = call(
+    "POST",
+    "/v1/kanban/chat",
+    JSON.stringify({ board: boardDir.value, card: key, text: message })
+  );
+  if (!accepted(answer)) {
+    chatState.value = failure(answer);
+    return;
+  }
+  chatInput.value = "";
+  chatState.value = "";
+  status.value = "Message sent";
+  loadChat(key, false);
+}
+
+/** A card talks to a task when it has an agent session, a task link or is
+    waiting (an unassigned Waiting card talks to the project coordinator). */
+export function hasConversation(card: Card): boolean {
+  const agent = card.agent;
+  return (
+    card.column === "waiting" ||
+    (agent !== null && agent !== OWNER) ||
+    text(card.fields["task"]) !== ""
+  );
+}
+
+/** Opens the card modal and its task conversation. */
+export function openCard(key: string): void {
+  openDetail(key);
+  const card = findCard(key);
+  if (card !== null && hasConversation(card)) {
+    loadChat(key, false);
+  } else {
+    chatCard.value = key;
+    chatMessages.value = noMessages();
+    chatState.value = "";
   }
 }

@@ -5,7 +5,8 @@
 
    One service request is the JSON {"method","path","body"}. The socket frame
    is a 4-byte big-endian metadata length, the metadata JSON
-   {"method","path","size"} and then SIZE raw body bytes. The answer has the
+   {"version":1,"method","path","filename":"","size"} and then SIZE raw body
+   bytes. The answer has the
    same shape: a length, {"code","error","size",...} and the body. The
    service replies {"code","error","body"}; code 0 means Harmony could not be
    reached. */
@@ -158,11 +159,14 @@ static ZxValue request(ZxRuntime *r, void *context, ZxValue input) {
   }
   size_t body_bytes = 0;
   char *body_text = zx_to_utf8_bytes(r, body, &body_bytes);
-  ZxValue meta_keys[] = {zx_utf8(r, "method"), zx_utf8(r, "path"), zx_utf8(r, "size")};
-  ZxValue meta_values[] = {method, path, zx_number((double)body_bytes)};
+  ZxValue meta_keys[] = {zx_utf8(r, "version"), zx_utf8(r, "method"),
+                         zx_utf8(r, "path"), zx_utf8(r, "filename"),
+                         zx_utf8(r, "size")};
+  ZxValue meta_values[] = {zx_number(1), method, path, zx_utf8(r, ""),
+                           zx_number((double)body_bytes)};
   size_t metadata_bytes = 0;
   char *metadata =
-      zx_to_utf8_bytes(r, zx_json_stringify(r, zx_object(r, meta_keys, meta_values, 3)),
+      zx_to_utf8_bytes(r, zx_json_stringify(r, zx_object(r, meta_keys, meta_values, 5)),
                        &metadata_bytes);
   int fd = connect_harmony();
   if (fd < 0) {

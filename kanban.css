@@ -51,9 +51,98 @@
   text-overflow: ellipsis;
 }
 
-.kanban-filter {
-  min-width: 140px;
+.kanban-picker {
   flex-shrink: 0;
+}
+
+.kanban-filter {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: 150px;
+  height: 34px;
+  padding: 0 10px;
+  flex-shrink: 0;
+  border: 1px solid var(--mui-outline);
+  border-radius: 8px;
+  background: var(--mui-surface-container);
+  color: var(--mui-text);
+}
+
+.kanban-filter-active {
+  border-color: var(--mui-primary-main);
+}
+
+.kanban-picker-text {
+  width: 104px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.kanban-picker-arrow {
+  flex-shrink: 0;
+  color: var(--mui-text-secondary);
+}
+
+.kanban-picker-popover {
+  padding: 8px;
+  border: 1px solid var(--mui-divider);
+  border-radius: 12px;
+  background: var(--mui-surface-raised);
+  box-shadow: var(--mui-elevation-8);
+}
+
+.kanban-picker-search {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.kanban-picker-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.kanban-picker-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 242px;
+  height: 30px;
+  padding: 0 8px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mui-text);
+  text-align: left;
+}
+
+.kanban-picker-current {
+  background: var(--mui-selected);
+}
+
+.kanban-picker-option .kanban-picker-text {
+  width: 180px;
+}
+
+.kanban-picker-count {
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+  color: var(--mui-text-secondary);
+}
+
+.kanban-picker-more {
+  padding: 6px 8px;
+  color: var(--mui-text-secondary);
 }
 
 .kanban-toolbar button {
@@ -249,6 +338,11 @@
 .kanban-chip-tag {
   background: var(--mui-info-container);
   color: var(--mui-info-on-container);
+}
+
+.kanban-chip-more {
+  background: var(--mui-surface);
+  color: var(--mui-text-secondary);
 }
 
 .kanban-chip-due {
