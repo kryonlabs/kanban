@@ -27,8 +27,8 @@ Write `./list` to open a folder whose name is a command.
 
 - **Columns** come from `board.txt` and fill the window. Each column's card
   list scrolls on its own under a fixed header; when the columns do not fit,
-  the board scrolls sideways. A column over its WIP limit shows its header
-  in red; a full column shows its count in amber.
+  the board scrolls sideways. Each header shows how many cards the column
+  holds.
 - **Cards** show their priority badge (`!1` red, `!2` amber, `!3` neutral),
   `+project`, `@agent`, `#tags`, due date and checklist progress. Titles are
   cut after three lines; chips stay on one line, stop after three rows with
@@ -38,8 +38,8 @@ Write `./list` to open a folder whose name is a command.
   latest `waiting for:` log line (until a later `wait ended`) or its
   `waiting:` field. In Progress cards show it in muted amber, for automated
   waits such as builds or holds. Waiting means the owner's answer is needed:
-  Waiting cards show "Needs your answer" with the question, and moving a card
-  to Waiting asks for the question first.
+  Waiting cards show the question itself, and moving a card to Waiting asks
+  for the question first.
 - **Filters**: the project, agent and tag pickers search the board's values
   and list the most used first, at most 40 at a time.
 - **Opening a card**: click a card (or press Enter) to open it in a modal
@@ -52,13 +52,13 @@ Write `./list` to open a folder whose name is a command.
 - **Selecting**: Ctrl+click toggles a card, Shift+click selects a range in a
   column, and Ctrl+A or "Select all" in a column's menu selects the whole
   column. Escape clears the selection. A plain click never selects.
-- **Starting a task**: with To Do cards selected, the footer offers the agent
-  runtimes Harmony provides and "Start task"; a card without a task offers
-  the same in its modal. Harmony starts one task for the cards and moves them
-  itself; the board follows its file changes. The last runtime is remembered.
-- **Chat**: a card with an `@agent` session, a `task:` link, or in Waiting
-  shows its task's conversation in the modal, and your message goes to that
-  task, so a Waiting question is answered right there.
+- **Agents** (optional): an app that runs agents plugs a provider into the
+  board (see below). Then the footer offers its runtimes and "Start task"
+  for selected To Do cards, a card without a task offers the same in its
+  modal, and a card with an `@agent` session, a `task:` link or in Waiting
+  shows its task's conversation in the modal with a message box. The
+  provider starts tasks and moves the cards itself; the board follows the
+  files. Without a provider these controls are hidden.
 - **Moving** a card: drag it to another column, use the modal's move
   buttons, or press Ctrl+Left or Ctrl+Right. A move renames the card file
   into the column folder and logs `owner: moved from <column> to <column>`.
@@ -75,21 +75,29 @@ Write `./list` to open a folder whose name is a command.
   older than 30 days to `archive/`; it only runs when asked.
 - Arrow keys move the focus between cards and F5 reloads.
 
-## Harmony
+## Building on the board
 
-Start task and Reply talk to Harmony's local runtime socket through the
-app's `kanban-harmony` C service (`harmony/harmony.c`):
+The package's `app` entry (`kryon/kanban/app`) exports the board, so another
+app can add to it:
 
-```text
-GET  /v1/kanban/runtimes?board=<.kanban>   -> {ok, runtimes:[{id,label}]}
-POST /v1/kanban/start  {"board","cards":["todo/x.txt"],"runtime"}
-GET  /v1/kanban/chat?board=&card=[&before=] -> {messages, before, session}
-POST /v1/kanban/chat   {"board","card","text"}
+```tsx
+import { App, runCommandLine, useAgents } from "kryon/kanban/app";
+import { myAgents } from "./src/agents";
+
+runCommandLine();
+useAgents(myAgents);
+
+export default (
+  <window title="Kanban" w={1200} h={760}>
+    <App />
+  </window>
+);
 ```
 
-Harmony authenticates the owner by the socket peer, so the app sends no
-token. Without Harmony, Start task and the chat say Harmony is not
-available and the rest of the board works as before.
+A provider implements `Agents`: `runtimes(board)`, `start(board, cards,
+runtime)`, `chat(board, card, before)` for a page of a card's conversation,
+and `send(board, card, text)`, which may return the card's new
+`column/file` key when the provider moved it.
 
 ## Build and run
 

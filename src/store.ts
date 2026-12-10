@@ -556,7 +556,7 @@ export function addDetailLog(): void {
   detailLog.value = "";
 }
 
-/** Keeps the modal, focus and selection on a card that Harmony moved or
+/** Keeps the modal, focus and selection on a card that an agent moved or
     renamed: FROM and TO are column/file keys. */
 export function followCard(from: string, to: string): void {
   reload();

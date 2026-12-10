@@ -13,7 +13,10 @@ import { DetailDialog, WaitingPrompt } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
 import { folderArgument } from "./command-line";
-import { loadRuntimes } from "./harmony";
+import { loadRuntimes, useAgents as plugAgents } from "./agents";
+import type { Agents } from "./agents";
+import { runCommandLine as runCommands } from "./command-line";
+import "../kanban.css";
 import { openBoard, openOrCreate, pollBoard, showOpener } from "./store";
 
 // Screen composition: the toolbar, the columns and the status bar in one
@@ -73,4 +76,23 @@ export function App(): Element {
       <OpenerDialog />
     </div>
   );
+}
+
+// The package's entry for apps that build on the board: the board itself,
+// an agents provider to plug in before it opens, and the command line.
+export type {
+  AgentResult,
+  Agents,
+  ChatMessage,
+  ChatPage,
+  Runtime,
+  RuntimeList
+} from "./agents";
+
+export function useAgents(provider: Agents): void {
+  plugAgents(provider);
+}
+
+export function runCommandLine(): void {
+  runCommands();
 }

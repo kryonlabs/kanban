@@ -1,6 +1,5 @@
 import { App } from "./src/app";
 import { runCommandLine } from "./src/command-line";
-import "./kanban.css";
 
 runCommandLine();
 

@@ -21,7 +21,7 @@ import {
   waitingAsk
 } from "./store";
 import { openPicker } from "./picker";
-import { openCard } from "./harmony";
+import { openCard } from "./agents";
 
 // Board keyboard: arrows select, Ctrl+Left/Right move the selected card to
 // the neighbouring column, Enter opens it, F2 edits its title, N adds a card

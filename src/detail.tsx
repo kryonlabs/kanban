@@ -8,15 +8,16 @@ import {
   chatMessages,
   chatState,
   chooseRuntime,
-  harmonyAvailable,
+  agents,
+  agentsReady,
   hasConversation,
   loadChat,
   runtime,
   runtimes,
   sendChat,
   startTaskFor
-} from "./harmony";
-import type { ChatMessage } from "./harmony";
+} from "./agents";
+import type { ChatMessage } from "./agents";
 import { fieldHeight } from "./layout";
 import {
   addDetailLog,
@@ -284,7 +285,7 @@ function lastMessages(count: number): ChatMessage[] {
   return shown;
 }
 
-// The card's task conversation from Harmony: the agent's messages and the
+// The card's task conversation from the agents provider: the agent's messages and the
 // owner's, with the owner's message box under them.
 function ChatPanel(): Element {
   const key = detail.value;
@@ -378,7 +379,7 @@ function StartPanel(): Element {
     <div className="kanban-section">
       <div className="mui-subtitle kanban-section-title">No task yet</div>
       <div className="kanban-inline-row">
-        {harmonyAvailable.value ? (
+        {agentsReady.value ? (
           <select
             id="kanban-detail-runtime"
             className="kanban-runtime"
@@ -391,11 +392,11 @@ function StartPanel(): Element {
             ))}
           </select>
         ) : (
-          <div className="mui-caption kanban-muted">Harmony isn't available</div>
+          <div className="mui-caption kanban-muted">No agent runtimes</div>
         )}
         <button
           className="mui-filled"
-          disabled={!harmonyAvailable.value || runtime.value === ""}
+          disabled={!agentsReady.value || runtime.value === ""}
           onClick={() => {
             startTaskFor([key]);
             return true;
@@ -434,7 +435,13 @@ function ModalContent(): Element {
         <MoveActions card={card} />
       </div>
       <WaitingSection card={card} />
-      {hasConversation(card) ? <ChatPanel /> : <StartPanel />}
+      {agents.value === null ? (
+        <div when={false} />
+      ) : hasConversation(card) ? (
+        <ChatPanel />
+      ) : (
+        <StartPanel />
+      )}
       <div className="kanban-section">
         <div className="mui-subtitle kanban-section-title">Description</div>
         <textarea

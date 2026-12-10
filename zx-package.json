@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "kryon/kanban",
+  "description": "Kanban board app for a project's .kanban folder, with an optional agents provider other apps can plug in.",
+  "entries": {
+    "app": {
+      "source": "src/app.tsx",
+      "kind": "library"
+    }
+  },
+  "dependencies": {
+    "ziran/kanban": "latest",
+    "ziran/mui": "latest",
+    "ziran/process": "latest",
+    "ziran/ui": "latest"
+  },
+  "assets": [
+    "kanban.css"
+  ]
+}

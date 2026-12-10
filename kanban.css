@@ -240,20 +240,6 @@
   color: var(--mui-text-secondary);
 }
 
-.kanban-full .kanban-count {
-  background: var(--mui-warning-container);
-  color: var(--mui-warning-on-container);
-}
-
-.kanban-over-limit {
-  background: var(--mui-error-container);
-}
-
-.kanban-over-limit .kanban-column-label,
-.kanban-over-limit .kanban-count {
-  color: var(--mui-error-main);
-}
-
 .kanban-add,
 .kanban-menu {
   width: 28px;

@@ -49,18 +49,19 @@ import {
   toggleSelect,
   visibleCards
 } from "./store";
-import type { Runtime } from "./harmony";
+import type { Runtime } from "./agents";
 import {
   openCard,
   chooseRuntime,
-  harmonyAvailable,
+  agents,
+  agentsReady,
   runtime,
   runtimes,
   startTask
-} from "./harmony";
+} from "./agents";
 
 // The board: a toolbar with the board name and filters, one column per
-// column folder with its WIP limit, and the cards. Cards are dragged between
+// column folder, and the cards. Cards are dragged between
 // columns with the shared drag gesture; a drop renames the card file.
 
 interface DragPoint {
@@ -276,14 +277,15 @@ function Chips(props: { card: Card }): Element {
   );
 }
 
-// The status line: what a card waits for. On Waiting cards it is the
-// question to the owner.
+// The status line: what a card waits for. A Waiting card always waits for
+// the owner, so it shows just the question, or nothing when none was asked;
+// other cards show their automated wait.
 function statusText(card: Card): string {
   const waiting = waitingFor(card);
-  if (card.column === "waiting") {
-    return waiting === "" ? "Needs your answer" : "Needs your answer: " + waiting;
+  if (waiting === "") {
+    return "";
   }
-  return waiting === "" ? "" : "\u23f3 waiting for: " + waiting;
+  return card.column === "waiting" ? waiting : "\u23f3 waiting for: " + waiting;
 }
 
 function StatusLine(props: { card: Card }): Element {
@@ -544,9 +546,7 @@ function ColumnView(props: { column: Column }): Element {
   const column = props.column;
   const layout = columnLayout(column);
   const total = column.cards.length;
-  const over = column.limit > 0 && total > column.limit;
-  const full = column.limit > 0 && total >= column.limit;
-  const count = column.limit > 0 ? total + " / " + column.limit : String(total);
+  const count = String(total);
   const target = drag.moving.value && dropColumn.value === column.dir;
   return (
     <div
@@ -555,12 +555,7 @@ function ColumnView(props: { column: Column }): Element {
       className={"kanban-column" + (target ? " kanban-drop-target" : "")}
       style={"height:" + columnHeight() + "px"}
     >
-      <div
-        className={
-          "kanban-column-header" +
-          (over ? " kanban-over-limit" : full ? " kanban-full" : "")
-        }
-      >
+      <div className="kanban-column-header">
         <div className="mui-subtitle kanban-column-label">{column.label}</div>
         <div className="mui-badge kanban-count">{count}</div>
         <div className="kanban-grow" />
@@ -701,7 +696,7 @@ function selectionCount(): string {
   return count === 1 ? "1 card selected" : count + " cards selected";
 }
 
-// Harmony lists a handful of runtimes; the picker still renders at most 50.
+// Providers list a handful of runtimes; the picker still renders at most 50.
 function firstRuntimes(): Runtime[] {
   const shown: Runtime[] = [];
   const all = runtimes.value;
@@ -727,8 +722,8 @@ function RuntimePicker(): Element {
   );
 }
 
-// The selected cards, and "Start task" for selected To Do cards: Harmony
-// starts one task with the chosen runtime and moves the cards itself.
+// The selected cards, and with an agents provider "Start task" for selected
+// To Do cards: the provider starts one task and moves the cards itself.
 function SelectionBar(): Element {
   return (
     <div className="kanban-selection">
@@ -736,15 +731,18 @@ function SelectionBar(): Element {
       <button className="mui-text" onClick={() => clearSelection()}>
         Clear
       </button>
-      <div className="kanban-start" when={selectedTodo().length > 0}>
-        {harmonyAvailable.value ? (
+      <div
+        className="kanban-start"
+        when={agents.value !== null && selectedTodo().length > 0}
+      >
+        {agentsReady.value ? (
           <RuntimePicker />
         ) : (
-          <div className="mui-caption kanban-muted">Harmony isn't available</div>
+          <div className="mui-caption kanban-muted">No agent runtimes</div>
         )}
         <button
           className="mui-filled"
-          disabled={!harmonyAvailable.value || runtime.value === ""}
+          disabled={!agentsReady.value || runtime.value === ""}
           onClick={() => startTask()}
         >
           {"Start task (" + selectedTodo().length + ")"}
