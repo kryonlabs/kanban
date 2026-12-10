@@ -112,6 +112,11 @@ export function openBoard(path: string): boolean {
     error.value = "No board at " + dir;
     return false;
   }
+  showBoard(dir, loaded);
+  return true;
+}
+
+function showBoard(dir: string, loaded: Board): void {
   boardDir.value = dir;
   board.value = loaded;
   selected.value = "";
@@ -120,7 +125,6 @@ export function openBoard(path: string): boolean {
   error.value = "";
   status.value = "Opened " + dir;
   startWatching();
-  return true;
 }
 
 /** Creates a board at PATH with the default columns and opens it. */
@@ -157,8 +161,10 @@ function projectOf(dir: string): string {
     folder's board with the default columns when it has none. */
 export function openOrCreate(path: string): boolean {
   const dir = boardFolder(path);
-  if (loadBoard(dir) !== null) {
-    return openBoard(dir);
+  const loaded = loadBoard(dir);
+  if (loaded !== null) {
+    showBoard(dir, loaded);
+    return true;
   }
   const project = projectOf(dir);
   if (!access(project) && !mkdir(project)) {
