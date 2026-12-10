@@ -8,18 +8,36 @@ import "ziran/mui/platform.css";
 import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
-import { BoardView, StatusBar, ToolBar, columnsScrolled } from "./board";
+import { BoardView, ToolBar, columnsScrolled } from "./board";
 import { DetailDialog, WaitingPrompt } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
 import { folderArgument } from "./command-line";
-import { loadRuntimes, useAgents as plugAgents } from "./agents";
-import type { Agents } from "./agents";
+import { extension, useBoardExtension as sourceUseBoardExtension } from "./extension";
+import { fieldHeight as sourceFieldHeight } from "./layout";
+import { ApplicationMenu, menuKey } from "./menu";
+import { ErrorNotice } from "./notice";
 import { runCommandLine as runCommands } from "./command-line";
 import "../kanban.css";
-import { openBoard, openOrCreate, pollBoard, showOpener } from "./store";
+import {
+  openBoard,
+  openOrCreate,
+  pollBoard,
+  showOpener,
+  OWNER as sourceOWNER,
+  board as sourceBoard,
+  boardDir as sourceBoardDir,
+  cardKey as sourceCardKey,
+  clearSelection as sourceClearSelection,
+  detail as sourceDetail,
+  error as sourceError,
+  findCard as sourceFindCard,
+  followCard as sourceFollowCard,
+  reload as sourceReload,
+  selection as sourceSelection
+} from "./store";
 
-// Screen composition: the toolbar, the columns and the status bar in one
+// Screen composition: the application menu, toolbar and columns in one
 // flex column, with the card detail and open dialogs above them. A folder on
 // the command line opens its board, creating it when missing; without one
 // the app opens .kanban in the current folder.
@@ -33,9 +51,7 @@ function boot(): boolean {
   booted = true;
   const folder = folderArgument();
   const opened = folder === "" ? openBoard(".kanban") : openOrCreate(folder);
-  if (opened) {
-    loadRuntimes();
-  } else {
+  if (!opened) {
     showOpener();
   }
   focus("kanban-view");
@@ -57,7 +73,8 @@ export function App(): Element {
     const booting = boot();
     const changed = pollBoard(time);
     const scrolled = columnsScrolled();
-    return themeChanged || booting || changed || scrolled;
+    const extended = extension.frame === undefined ? false : extension.frame(time);
+    return themeChanged || booting || changed || scrolled || extended;
   }
   return (
     <div
@@ -66,11 +83,16 @@ export function App(): Element {
       style={appearance.style() + rootSize()}
       tabIndex={-1}
       onFrame={frame}
-      onKeyDown={handleKey}
+      onKeyDown={(event) =>
+        menuKey(event) ||
+        (extension.key !== undefined && extension.key(event)) ||
+        handleKey(event)
+      }
     >
+      <ApplicationMenu />
       <ToolBar />
       <BoardView />
-      <StatusBar />
+      <ErrorNotice />
       <DetailDialog />
       <WaitingPrompt />
       <OpenerDialog />
@@ -78,21 +100,23 @@ export function App(): Element {
   );
 }
 
-// The package's entry for apps that build on the board: the board itself,
-// an agents provider to plug in before it opens, and the command line.
-export type {
-  AgentResult,
-  Agents,
-  ChatMessage,
-  ChatPage,
-  Runtime,
-  RuntimeList
-} from "./agents";
-
-export function useAgents(provider: Agents): void {
-  plugAgents(provider);
-}
+// Generic composition and board operations for applications built on this board.
+export type { BoardExtension } from "./extension";
 
 export function runCommandLine(): void {
   runCommands();
 }
+
+export const useBoardExtension = sourceUseBoardExtension;
+export const fieldHeight = sourceFieldHeight;
+export const OWNER = sourceOWNER;
+export const board = sourceBoard;
+export const boardDir = sourceBoardDir;
+export const cardKey = sourceCardKey;
+export const clearSelection = sourceClearSelection;
+export const detail = sourceDetail;
+export const error = sourceError;
+export const findCard = sourceFindCard;
+export const followCard = sourceFollowCard;
+export const reload = sourceReload;
+export const selection = sourceSelection;

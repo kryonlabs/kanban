@@ -2,6 +2,7 @@ import type { KeyEvent } from "ziran";
 import type { Board } from "ziran/kanban/kanban";
 import {
   adding,
+  openCard,
   board,
   cardKey,
   detail,
@@ -21,7 +22,6 @@ import {
   waitingAsk
 } from "./store";
 import { openPicker } from "./picker";
-import { openCard } from "./agents";
 
 // Board keyboard: arrows select, Ctrl+Left/Right move the selected card to
 // the neighbouring column, Enter opens it, F2 edits its title, N adds a card

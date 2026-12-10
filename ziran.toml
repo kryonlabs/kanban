@@ -10,3 +10,5 @@ ui = true
 "ziran/mui" = "latest"
 "ziran/process" = "latest"
 "ziran/ui" = "latest"
+
+"ziran/text" = "latest"

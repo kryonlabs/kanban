@@ -1,3 +1,4 @@
+import { extension } from "./extension";
 import { focus, signal } from "ziran";
 import {
   add,
@@ -125,6 +126,9 @@ function showBoard(dir: string, loaded: Board): void {
   error.value = "";
   status.value = "Opened " + dir;
   startWatching();
+  if (extension.boardOpened !== undefined) {
+    extension.boardOpened();
+  }
 }
 
 /** Creates a board at PATH with the default columns and opens it. */
@@ -349,6 +353,13 @@ export function moveCard(key: string, to: string): void {
   if (place.column === to || findColumn(to) === null) {
     return;
   }
+  const card = findCard(key);
+  if (card === null) {
+    return;
+  }
+  if (extension.beforeMove !== undefined && extension.beforeMove(card, to)) {
+    return;
+  }
   const moved = move(boardDir.value, place.id, place.column, to);
   if (moved === null) {
     error.value = "Cannot move " + place.id + "; it may have been moved already";
@@ -495,16 +506,22 @@ export function bodyText(card: Card): string {
   return body;
 }
 
-export function saveBody(key: string, text: string): void {
+export function saveBody(key: string, text: string): boolean {
   const card = findCard(key);
-  if (card === null || text === bodyText(card)) {
-    return;
+  if (card === null) {
+    error.value = "Cannot save a card that no longer exists";
+    return false;
+  }
+  if (text === bodyText(card)) {
+    return true;
   }
   const place = splitKey(key);
   if (setBody(boardDir.value, place.column, place.id, text) !== 0) {
     error.value = "Cannot save the description";
+    return false;
   }
   reload();
+  return true;
 }
 
 export function addLog(key: string, text: string): void {
@@ -542,7 +559,15 @@ export function openDetail(key: string): void {
   detailBody.value = bodyText(card);
   detailLog.value = "";
   detailReply.value = "";
-  focus(wantsReply(card) ? "kanban-chat-input" : "kanban-detail-title");
+  focus("kanban-detail-title");
+  if (extension.opened !== undefined) {
+    extension.opened(card);
+  }
+}
+
+/** Opens a card through the common detail path used by pointer and keyboard. */
+export function openCard(key: string): void {
+  openDetail(key);
 }
 
 /** Saves the detail view's title and description; unchanged parts are not
@@ -552,9 +577,17 @@ export function saveDetail(): void {
   if (key === "") {
     return;
   }
+  if (oneLine(detailTitle.value) === "") {
+    error.value = "The title cannot be empty";
+    return;
+  }
   const renamed = saveTitle(key, detailTitle.value);
-  saveBody(renamed, detailBody.value);
-  closeDetail();
+  if (oneLine(detailTitle.value) !== titleLine(renamed)) {
+    return;
+  }
+  if (saveBody(renamed, detailBody.value)) {
+    closeDetail();
+  }
 }
 
 export function addDetailLog(): void {
@@ -672,25 +705,6 @@ export function selectColumn(dir: string): void {
   }
   selection.value = keys;
   selected.value = keys.length > 0 ? keys[0] : "";
-}
-
-/** The selected cards that are in To Do, for starting a task. */
-export function selectedTodo(): string[] {
-  const keys = selection.value;
-  const todo: string[] = [];
-  for (let at = 0; at < keys.length; at++) {
-    if (splitKey(keys[at]).column === "todo" && findCard(keys[at]) !== null) {
-      todo.push(keys[at]);
-    }
-  }
-  return todo;
-}
-
-// ---- Replies to Waiting cards
-
-/** A card the owner is asked about: in Waiting, or addressed to @owner. */
-export function wantsReply(card: Card): boolean {
-  return card.column === "waiting" || card.agent === OWNER;
 }
 
 // ---- Waiting

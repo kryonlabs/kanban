@@ -1,3 +1,4 @@
+import { CardTitle } from "./title";
 import { bounds, signal, viewport } from "ziran";
 import type { Element, PointerEvent } from "ziran";
 import { dragGesture } from "ziran/ui/drag";
@@ -28,7 +29,6 @@ import {
   clearFilters,
   commitAdd,
   editing,
-  error,
   filterAgent,
   filterProject,
   filterTag,
@@ -37,29 +37,14 @@ import {
   isSelected,
   requestMove,
   waitingFor,
-  openDetail,
+  openCard,
   selectColumn,
   selectRange,
-  selectedTodo,
-  selection,
-  clearSelection,
   showOpener,
   startAdding,
-  status,
   toggleSelect,
   visibleCards
 } from "./store";
-import type { Runtime } from "./agents";
-import {
-  openCard,
-  chooseRuntime,
-  agents,
-  agentsReady,
-  runtime,
-  runtimes,
-  startTask
-} from "./agents";
-
 // The board: a toolbar with the board name and filters, one column per
 // column folder, and the cards. Cards are dragged between
 // columns with the shared drag gesture; a drop renames the card file.
@@ -72,9 +57,9 @@ interface DragPoint {
 export const dropColumn = signal("");
 
 // Fixed chrome heights; the columns take the rest of the window. They must
-// match .kanban-toolbar and .kanban-footer in kanban.css.
+// match .kanban-toolbar and .kanban-menubar in kanban.css.
 const TOOLBAR_HEIGHT = 64;
-const STATUS_HEIGHT = 44;
+const MENU_HEIGHT = 40;
 const BOARD_PADDING = 12;
 
 // Chips longer than this are cut with an ellipsis and show a hover label.
@@ -363,7 +348,7 @@ function CardView(props: { card: Card }): Element {
         title={card.title}
         style={"height:" + titleHeight(title) + "px"}
       >
-        {title}
+        <CardTitle title={title} />
       </div>
       <StatusLine card={card} />
       <Chips card={card} />
@@ -661,7 +646,7 @@ function EmptyBoard(): Element {
 }
 
 function boardHeight(): number {
-  return Math.max(120, viewport().height - TOOLBAR_HEIGHT - STATUS_HEIGHT);
+  return Math.max(120, viewport().height - TOOLBAR_HEIGHT - MENU_HEIGHT);
 }
 
 function columnHeight(): number {
@@ -687,82 +672,6 @@ export function BoardView(): Element {
       {board.value === null ? <EmptyBoard /> : <Columns />}
       <DragPreview />
       <HoverPopover />
-    </div>
-  );
-}
-
-function selectionCount(): string {
-  const count = selection.value.length;
-  return count === 1 ? "1 card selected" : count + " cards selected";
-}
-
-// Providers list a handful of runtimes; the picker still renders at most 50.
-function firstRuntimes(): Runtime[] {
-  const shown: Runtime[] = [];
-  const all = runtimes.value;
-  for (let at = 0; at < all.length && at < 50; at++) {
-    shown.push(all[at]);
-  }
-  return shown;
-}
-
-function RuntimePicker(): Element {
-  return (
-    <select
-      id="kanban-runtime"
-      className="kanban-filter"
-      aria-label="Agent runtime"
-      value={runtime.value}
-      onChange={(value) => chooseRuntime(value)}
-    >
-      {firstRuntimes().map((item) => (
-        <option value={item.id}>{item.label}</option>
-      ))}
-    </select>
-  );
-}
-
-// The selected cards, and with an agents provider "Start task" for selected
-// To Do cards: the provider starts one task and moves the cards itself.
-function SelectionBar(): Element {
-  return (
-    <div className="kanban-selection">
-      <div className="mui-body kanban-selection-count">{selectionCount()}</div>
-      <button className="mui-text" onClick={() => clearSelection()}>
-        Clear
-      </button>
-      <div
-        className="kanban-start"
-        when={agents.value !== null && selectedTodo().length > 0}
-      >
-        {agentsReady.value ? (
-          <RuntimePicker />
-        ) : (
-          <div className="mui-caption kanban-muted">No agent runtimes</div>
-        )}
-        <button
-          className="mui-filled"
-          disabled={!agentsReady.value || runtime.value === ""}
-          onClick={() => startTask()}
-        >
-          {"Start task (" + selectedTodo().length + ")"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function StatusBar(): Element {
-  return (
-    <div className="kanban-footer">
-      {selection.value.length > 0 ? <SelectionBar /> : <div />}
-      <div
-        className={
-          "kanban-status mui-caption" + (error.value !== "" ? " kanban-error" : "")
-        }
-      >
-        {error.value !== "" ? error.value : status.value}
-      </div>
     </div>
   );
 }

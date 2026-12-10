@@ -1,7 +1,7 @@
-/* The window is one column: a fixed toolbar, the board and a fixed footer.
+/* The window is one column: an application menu, toolbar and board.
    The native CSS has no viewport units, so app.tsx sizes the root and
    board.tsx sizes the board from viewport(); TOOLBAR_HEIGHT and
-   STATUS_HEIGHT there match the heights below. */
+   MENU_HEIGHT there match the heights below. */
 
 .kanban {
   display: flex;
@@ -16,9 +16,13 @@
 /* Fields: every input, textarea and select shares the card rounding, a
    subtle outline, an accent focus ring and a muted placeholder. */
 
-.kanban input,
-.kanban textarea,
-.kanban select {
+.kanban .kanban-detail-input,
+.kanban .kanban-add-input,
+.kanban .kanban-edit-input,
+.kanban .kanban-prompt-input,
+.kanban .kanban-filter-input,
+.kanban .kanban-waiting-input,
+.kanban .kanban-chat-input {
   padding: 8px 12px;
   border: 1px solid var(--mui-outline);
   border-radius: 10px;
@@ -29,9 +33,13 @@
   line-height: 20px;
 }
 
-.kanban input:focus,
-.kanban textarea:focus,
-.kanban select:focus {
+.kanban .kanban-detail-input:focus,
+.kanban .kanban-add-input:focus,
+.kanban .kanban-edit-input:focus,
+.kanban .kanban-prompt-input:focus,
+.kanban .kanban-filter-input:focus,
+.kanban .kanban-waiting-input:focus,
+.kanban .kanban-chat-input:focus {
   border-color: var(--mui-primary-main);
   outline: 2px solid var(--mui-primary-main);
 }
@@ -689,40 +697,6 @@
   flex-grow: 1;
 }
 
-.kanban-runtime {
-  min-width: 180px;
-}
-
-.kanban-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background: var(--mui-surface-container);
-  border-radius: 12px;
-}
-
-.kanban-message {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-self: flex-start;
-  max-width: 560px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--mui-surface-raised);
-}
-
-.kanban-message-own {
-  align-self: flex-end;
-  background: var(--mui-primary-container);
-  color: var(--mui-primary-on-container);
-}
-
-.kanban-message-who {
-  color: var(--mui-text-secondary);
-}
-
 .kanban-prompt {
   display: flex;
   flex-direction: column;
@@ -746,58 +720,31 @@
   flex-grow: 1;
 }
 
-.kanban-footer {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  height: 44px;
-  padding: 0 16px;
-  background: var(--mui-surface);
-  border-top: 1px solid var(--mui-divider);
-  flex-shrink: 0;
-}
-
-.kanban-selection {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.kanban-footer button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.kanban-selection-count {
-  white-space: nowrap;
-}
-
-.kanban-start {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.kanban-start .mui-caption {
-  white-space: nowrap;
-}
-
-.kanban-status {
-  flex-grow: 1;
-  flex-shrink: 1;
-  min-width: 0;
-  text-align: right;
-  color: var(--mui-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .kanban-error {
   color: var(--mui-error-main);
+}
+
+.kanban-menubar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--mui-surface);
+  border-bottom: 1px solid var(--mui-divider);
+  flex-shrink: 0;
+}
+.kanban-menubar .kanban-app-menu {
+  padding: 4px 10px;
+  height: 32px;
+  min-width: 40px;
+  border-radius: 4px;
+}
+
+.kanban-card-title .ziran-markdown-line,
+.kanban-modal-title .ziran-markdown-line {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
