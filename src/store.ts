@@ -358,7 +358,7 @@ export function moveCard(key: string, to: string): void {
   );
   error.value = "";
   status.value = "Moved to " + columnLabel(to);
-  selectOnly(to + "/" + moved);
+  followMove(key, to + "/" + moved);
   if (detail.value === key) {
     detail.value = to + "/" + moved;
   }
@@ -376,7 +376,7 @@ export function shiftCard(key: string, step: number): void {
     if (current.columns[at].dir === place.column) {
       const target = at + step;
       if (target >= 0 && target < current.columns.length) {
-        moveCard(key, current.columns[target].dir);
+        requestMove(key, current.columns[target].dir);
       }
       return;
     }
@@ -389,9 +389,19 @@ export function startAdding(column: string): void {
   focus("kanban-add-" + column);
 }
 
+/** A title line is one line: typed line breaks become spaces. */
+export function oneLine(text: string): string {
+  let out = "";
+  for (let at = 0; at < text.length; at++) {
+    const ch = text.charAt(at);
+    out += ch === "\n" || ch === "\r" ? " " : ch;
+  }
+  return out;
+}
+
 export function commitAdd(): void {
   const column = adding.value;
-  const title = addText.value;
+  const title = oneLine(addText.value);
   adding.value = "";
   addText.value = "";
   if (column === "" || title === "") {
@@ -402,7 +412,7 @@ export function commitAdd(): void {
     error.value = "Cannot add the card";
     return;
   }
-  selectOnly(column + "/" + id);
+  selected.value = column + "/" + id;
   status.value = "Added " + id;
   reload();
 }
@@ -422,14 +432,15 @@ export function titleLine(key: string): string {
   return line;
 }
 
+/** F2 edits the title in the card's modal. */
 export function startEditing(key: string): void {
-  editing.value = key;
-  editText.value = titleLine(key);
-  focus("kanban-edit-title");
+  openDetail(key);
+  focus("kanban-detail-title");
 }
 
 /** Saves a changed title line; the card is renamed when its words change. */
-export function saveTitle(key: string, text: string): string {
+export function saveTitle(key: string, typed: string): string {
+  const text = oneLine(typed);
   const place = splitKey(key);
   if (text === "" || text === titleLine(key)) {
     return key;
@@ -519,13 +530,13 @@ export function openDetail(key: string): void {
   if (card === null) {
     return;
   }
-  selectOnly(key);
+  selected.value = key;
   detail.value = key;
   detailTitle.value = titleLine(key);
   detailBody.value = bodyText(card);
   detailLog.value = "";
   detailReply.value = "";
-  focus(wantsReply(card) ? "kanban-detail-reply" : "kanban-detail-title");
+  focus(wantsReply(card) ? "kanban-chat-input" : "kanban-detail-title");
 }
 
 /** Saves the detail view's title and description; unchanged parts are not
@@ -571,6 +582,12 @@ export function isSelected(key: string): boolean {
     }
   }
   return false;
+}
+
+/** Keeps the focus and any selection on a card that was renamed or moved. */
+function followMove(from: string, to: string): void {
+  selected.value = to;
+  selection.value = selection.value.map((item) => (item === from ? to : item));
 }
 
 export function selectOnly(key: string): void {
@@ -658,4 +675,180 @@ export function selectedTodo(): string[] {
 /** A card the owner is asked about: in Waiting, or addressed to @owner. */
 export function wantsReply(card: Card): boolean {
   return card.column === "waiting" || card.agent === OWNER;
+}
+
+// ---- Waiting
+
+function trimText(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && (text.charAt(start) === " " || text.charAt(start) === "\t")) {
+    start++;
+  }
+  while (
+    end > start &&
+    (text.charAt(end - 1) === " " ||
+      text.charAt(end - 1) === "\t" ||
+      text.charAt(end - 1) === "\r")
+  ) {
+    end--;
+  }
+  return text.slice(start, end);
+}
+
+/** What a card waits for now: the latest "waiting for:" log line unless a
+    "wait ended" line follows it, else the card's waiting: field, else "". */
+export function waitingFor(card: Card): string {
+  const marker = "waiting for:";
+  for (let at = card.log.length - 1; at >= 0; at--) {
+    const line = card.log[at];
+    if (line.indexOf("wait ended") >= 0) {
+      return "";
+    }
+    const found = line.indexOf(marker);
+    if (found >= 0) {
+      return trimText(line.slice(found + marker.length));
+    }
+  }
+  const field = card.fields["waiting"];
+  return typeof field === "string" ? field : "";
+}
+
+/** Every "waiting for:" and "wait ended" log line, oldest first, for the
+    card's modal. */
+export function waitingHistory(card: Card): string[] {
+  const lines: string[] = [];
+  for (let at = 0; at < card.log.length; at++) {
+    const line = card.log[at];
+    if (line.indexOf("waiting for:") >= 0 || line.indexOf("wait ended") >= 0) {
+      lines.push(line);
+    }
+  }
+  return lines;
+}
+
+// A move into Waiting needs the question for the owner first.
+export const waitingAsk = signal("");
+export const waitingText = signal("");
+
+/** Moves a card; a move into Waiting without a stated question asks for
+    one first. */
+export function requestMove(key: string, to: string): void {
+  const card = findCard(key);
+  if (to === "waiting" && card !== null && waitingFor(card) === "") {
+    waitingAsk.value = key;
+    waitingText.value = "";
+    focus("kanban-waiting-question");
+    return;
+  }
+  moveCard(key, to);
+}
+
+export function confirmWaiting(): void {
+  const key = waitingAsk.value;
+  const question = oneLine(waitingText.value);
+  if (key === "" || question === "") {
+    return;
+  }
+  waitingAsk.value = "";
+  waitingText.value = "";
+  moveCard(key, "waiting");
+  const moved = selected.value;
+  const place = splitKey(moved);
+  if (
+    appendLog(
+      boardDir.value,
+      place.column,
+      place.id,
+      OWNER,
+      "waiting for: " + question
+    ) !== 0
+  ) {
+    error.value = "Cannot save the question";
+  }
+  reload();
+}
+
+export function cancelWaiting(): void {
+  waitingAsk.value = "";
+  waitingText.value = "";
+}
+
+// ---- Checklist
+
+export interface ChecklistItem {
+  line: number;
+  done: boolean;
+  text: string;
+}
+
+function lineStarts(text: string): number[] {
+  const starts: number[] = [0];
+  for (let at = 0; at < text.length; at++) {
+    if (text.charAt(at) === "\n") {
+      starts.push(at + 1);
+    }
+  }
+  return starts;
+}
+
+function lineAt(text: string, starts: number[], index: number): string {
+  const end = index + 1 < starts.length ? starts[index + 1] - 1 : text.length;
+  return text.slice(starts[index], end);
+}
+
+function checkboxAt(line: string): number {
+  let at = 0;
+  while (at < line.length && (line.charAt(at) === " " || line.charAt(at) === "\t")) {
+    at++;
+  }
+  const bullet = line.charAt(at);
+  if (
+    (bullet === "-" || bullet === "*") &&
+    line.slice(at + 1, at + 3) === " [" &&
+    line.charAt(at + 4) === "]"
+  ) {
+    return at + 3;
+  }
+  return -1;
+}
+
+/** The "- [ ]" and "- [x]" lines of a description. */
+export function checklistItems(text: string): ChecklistItem[] {
+  const starts = lineStarts(text);
+  const items: ChecklistItem[] = [];
+  for (let index = 0; index < starts.length; index++) {
+    const line = lineAt(text, starts, index);
+    const box = checkboxAt(line);
+    if (box >= 0) {
+      const mark = line.charAt(box);
+      if (mark === " " || mark === "x" || mark === "X") {
+        items.push({
+          line: index,
+          done: mark !== " ",
+          text: trimText(line.slice(box + 2))
+        });
+      }
+    }
+  }
+  return items;
+}
+
+/** Ticks or clears one checklist line in the modal's description and saves
+    the description right away. */
+export function toggleChecklist(key: string, lineIndex: number): void {
+  const text = detailBody.value;
+  const starts = lineStarts(text);
+  if (lineIndex >= starts.length) {
+    return;
+  }
+  const line = lineAt(text, starts, lineIndex);
+  const box = checkboxAt(line);
+  if (box < 0) {
+    return;
+  }
+  const mark = line.charAt(box) === " " ? "x" : " ";
+  const at = starts[lineIndex] + box;
+  detailBody.value = text.slice(0, at) + mark + text.slice(at + 1);
+  saveBody(key, detailBody.value);
 }

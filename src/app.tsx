@@ -9,7 +9,7 @@ import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
 import { BoardView, StatusBar, ToolBar, columnsScrolled } from "./board";
-import { DetailDialog } from "./detail";
+import { DetailDialog, WaitingPrompt } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
 import { folderArgument } from "./command-line";
@@ -69,6 +69,7 @@ export function App(): Element {
       <BoardView />
       <StatusBar />
       <DetailDialog />
+      <WaitingPrompt />
       <OpenerDialog />
     </div>
   );

@@ -6,7 +6,6 @@ import {
   cardKey,
   detail,
   editing,
-  openDetail,
   openerVisible,
   clearSelection,
   reload,
@@ -18,9 +17,11 @@ import {
   splitKey,
   startAdding,
   startEditing,
-  visibleCards
+  visibleCards,
+  waitingAsk
 } from "./store";
 import { openPicker } from "./picker";
+import { openCard } from "./harmony";
 
 // Board keyboard: arrows select, Ctrl+Left/Right move the selected card to
 // the neighbouring column, Enter opens it, F2 edits its title, N adds a card
@@ -100,7 +101,8 @@ export function handleKey(event: KeyEvent): boolean {
     editing.value !== "" ||
     adding.value !== "" ||
     openerVisible.value ||
-    openPicker.value !== ""
+    openPicker.value !== "" ||
+    waitingAsk.value !== ""
   ) {
     return false;
   }
@@ -119,7 +121,7 @@ export function handleKey(event: KeyEvent): boolean {
     return true;
   }
   if (event.key === "Enter" && key !== "") {
-    openDetail(key);
+    openCard(key);
     return true;
   }
   if (event.key === "F2" && key !== "") {

@@ -13,6 +13,34 @@
   overflow: hidden;
 }
 
+/* Fields: every input, textarea and select shares the card rounding, a
+   subtle outline, an accent focus ring and a muted placeholder. */
+
+.kanban input,
+.kanban textarea,
+.kanban select {
+  padding: 8px 12px;
+  border: 1px solid var(--mui-outline);
+  border-radius: 10px;
+  background: var(--mui-surface-container);
+  color: var(--mui-text);
+  font-family: var(--mui-font-family);
+  font-size: var(--mui-font-size);
+  line-height: 20px;
+}
+
+.kanban input:focus,
+.kanban textarea:focus,
+.kanban select:focus {
+  border-color: var(--mui-primary-main);
+  outline: 2px solid var(--mui-primary-main);
+}
+
+.kanban input::placeholder,
+.kanban textarea::placeholder {
+  color: var(--mui-text-secondary);
+}
+
 .kanban-grow {
   flex-grow: 1;
 }
@@ -178,8 +206,9 @@
   flex-shrink: 0;
   min-height: 0;
   background: var(--mui-surface-container);
-  border: 2px solid transparent;
+  border: 2px solid var(--mui-surface-container);
   border-radius: 12px;
+  box-shadow: var(--mui-elevation-1);
   overflow: hidden;
 }
 
@@ -274,8 +303,9 @@
   flex-shrink: 0;
   overflow: hidden;
   background: var(--mui-surface-raised);
-  border: 2px solid transparent;
-  border-radius: 8px;
+  border: 2px solid var(--mui-surface-raised);
+  border-radius: 10px;
+  box-shadow: var(--mui-elevation-2);
 }
 
 .kanban-selected {
@@ -300,6 +330,29 @@
   gap: 4px;
   flex-shrink: 0;
   overflow: hidden;
+}
+
+.kanban-status-line {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: var(--mui-font-12);
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.kanban-waits {
+  background: var(--mui-warning-container);
+  color: var(--mui-warning-on-container);
+}
+
+.kanban-asks {
+  background: var(--mui-warning-main);
+  color: var(--mui-warning-contrast);
+  font-weight: 700;
 }
 
 .kanban-chip-row {
@@ -443,41 +496,147 @@
   font-size: var(--mui-font-12);
 }
 
-/* Detail and dialogs */
+/* The card modal and prompts: floating surfaces with a border and shadow
+   and no scrim over the board. */
 
 .kanban .ziran-dialog {
   background: var(--mui-surface-raised);
   color: var(--mui-text);
   border-color: var(--mui-divider);
+  border-radius: 14px;
 }
 
-.kanban-dialog-label {
-  margin-top: 12px;
+.kanban-modal {
+  padding: 0;
+  border: 1px solid var(--mui-divider);
+  border-radius: 14px;
+  background: var(--mui-surface-raised);
+  color: var(--mui-text);
+  box-shadow: var(--mui-elevation-24);
+}
+
+.kanban-modal-frame {
+  display: flex;
+  flex-direction: column;
+}
+
+.kanban-modal-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 20px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--mui-divider);
+}
+
+.kanban-modal-title {
+  flex-grow: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanban-close {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.kanban-modal-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.kanban-modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kanban-modal-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--mui-divider);
+}
+
+.kanban-modal-actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.kanban-path {
+  color: var(--mui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanban-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kanban-section-title {
   color: var(--mui-text-secondary);
 }
 
-.kanban-log-heading {
-  margin-top: 16px;
-}
-
-.kanban-detail-heading {
-  margin: 0 0 8px 0;
-  color: var(--mui-text);
+.kanban-title-field {
+  font-weight: 600;
 }
 
 .kanban-detail-body {
-  width: 100%;
-  min-height: 160px;
+  min-height: 140px;
   font-family: var(--mui-font-family-mono, monospace);
+}
+
+.kanban-move-row {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.kanban-move {
+  height: 30px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border: 1px solid var(--mui-outline);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--mui-text);
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.kanban-move-current {
+  border-color: var(--mui-primary-container);
+  background: var(--mui-primary-container);
+  color: var(--mui-primary-on-container);
+}
+
+.kanban-earlier {
+  align-self: flex-start;
 }
 
 .kanban-log {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px;
+  padding: 10px 12px;
   background: var(--mui-surface-container);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .kanban-log-line {
@@ -485,17 +644,109 @@
   color: var(--mui-text);
 }
 
-.kanban-log-add {
+.kanban-checklist {
   display: flex;
-  flex-direction: row;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.kanban-log-add button {
+.kanban-check-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.kanban-check-row:hover {
+  background: var(--mui-hover);
+}
+
+.kanban-check-box {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid var(--mui-outline);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.kanban-check-done .kanban-check-box {
+  border-color: var(--mui-primary-main);
+  background: var(--mui-primary-main);
+  color: var(--mui-primary-contrast);
+}
+
+.kanban-check-done .kanban-check-text {
+  color: var(--mui-text-secondary);
+}
+
+.kanban-inline-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.kanban-inline-row button {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+.kanban-inline-row .kanban-detail-input {
+  flex-grow: 1;
+}
+
+.kanban-runtime {
+  min-width: 180px;
+}
+
+.kanban-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--mui-surface-container);
+  border-radius: 12px;
+}
+
+.kanban-message {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: flex-start;
+  max-width: 560px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--mui-surface-raised);
+}
+
+.kanban-message-own {
+  align-self: flex-end;
+  background: var(--mui-primary-container);
+  color: var(--mui-primary-on-container);
+}
+
+.kanban-message-who {
+  color: var(--mui-text-secondary);
+}
+
+.kanban-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+}
+
+.kanban-prompt .kanban-modal-actions {
+  padding: 4px 0 0 0;
+  border-top: none;
 }
 
 /* Empty state and footer */

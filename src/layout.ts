@@ -85,6 +85,32 @@ export function titleLines(title: string): number {
   return Math.min(TITLE_LINES, lines);
 }
 
+/** Rows for a title field: the wrapped title plus room for the next line. */
+export function titleRows(title: string): number {
+  let lines = 1;
+  let used = 0;
+  for (let at = 0; at < title.length; at++) {
+    const ch = title.charAt(at);
+    if (ch === "\n") {
+      lines++;
+      used = 0;
+    } else {
+      used += glyphWidth(ch);
+      if (used > CARD_TEXT_WIDTH) {
+        lines++;
+        used = glyphWidth(ch);
+      }
+    }
+  }
+  return Math.min(8, lines + 1);
+}
+
+/** The CSS height of a wrapping text field: its rows at 20px plus 16px of
+    padding and 2px of border. */
+export function fieldHeight(text: string): string {
+  return "height:" + (titleRows(text) * 20 + 18) + "px";
+}
+
 export function titleHeight(title: string): number {
   return titleLines(title) * LINE;
 }
@@ -174,9 +200,13 @@ export function chipsHeight(rows: number): number {
   return rows === 0 ? 0 : rows * LINE + (rows - 1) * CHIP_ROW_GAP;
 }
 
-/** The card box height for its title, chips and checklist progress. */
-export function cardHeight(card: Card, title: string): number {
+/** The card box height for its title, status line, chips and checklist
+    progress. */
+export function cardHeight(card: Card, title: string, status: boolean): number {
   let height = CARD_CHROME + titleHeight(title);
+  if (status) {
+    height += SECTION_GAP + LINE;
+  }
   const rows = chipLayout(card).length;
   if (rows > 0) {
     height += SECTION_GAP + chipsHeight(rows);
@@ -188,8 +218,8 @@ export function cardHeight(card: Card, title: string): number {
 }
 
 /** The space a card takes in its column, including the gap below it. */
-export function rowHeight(card: Card, title: string): number {
-  return cardHeight(card, title) + CARD_GAP;
+export function rowHeight(card: Card, title: string, status: boolean): number {
+  return cardHeight(card, title, status) + CARD_GAP;
 }
 
 export interface WindowRow {

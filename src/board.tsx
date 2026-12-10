@@ -12,7 +12,8 @@ import {
   chipsHeight,
   rowHeight,
   spaceBlocks,
-  titleHeight
+  titleHeight,
+  fieldHeight
 } from "./layout";
 import type { ChipSpec } from "./layout";
 import type { Board, Card, Column } from "ziran/kanban/kanban";
@@ -26,8 +27,6 @@ import {
   cardKey,
   clearFilters,
   commitAdd,
-  commitEdit,
-  editText,
   editing,
   error,
   filterAgent,
@@ -36,7 +35,8 @@ import {
   filterValues,
   findCard,
   isSelected,
-  moveCard,
+  requestMove,
+  waitingFor,
   openDetail,
   selectColumn,
   selectRange,
@@ -51,6 +51,7 @@ import {
 } from "./store";
 import type { Runtime } from "./harmony";
 import {
+  openCard,
   chooseRuntime,
   harmonyAvailable,
   runtime,
@@ -121,7 +122,7 @@ export const drag = dragGesture({
     } else if (tapShift) {
       selectRange(key);
     } else {
-      openDetail(key);
+      openCard(key);
     }
   },
   move: (_key: string, point: DragPoint) => {
@@ -131,7 +132,7 @@ export const drag = dragGesture({
     const target = columnAt(point);
     dropColumn.value = "";
     if (target !== "") {
-      moveCard(key, target);
+      requestMove(key, target);
     }
   }
 });
@@ -275,6 +276,32 @@ function Chips(props: { card: Card }): Element {
   );
 }
 
+// The status line: what a card waits for. On Waiting cards it is the
+// question to the owner.
+function statusText(card: Card): string {
+  const waiting = waitingFor(card);
+  if (card.column === "waiting") {
+    return waiting === "" ? "Needs your answer" : "Needs your answer: " + waiting;
+  }
+  return waiting === "" ? "" : "\u23f3 waiting for: " + waiting;
+}
+
+function StatusLine(props: { card: Card }): Element {
+  const text = statusText(props.card);
+  return (
+    <div
+      className={
+        props.card.column === "waiting"
+          ? "kanban-status-line kanban-asks"
+          : "kanban-status-line kanban-waits"
+      }
+      title={text}
+    >
+      {text}
+    </div>
+  );
+}
+
 function shortTitle(card: Card): string {
   const title = card.title === "" ? card.id : card.title;
   return title.length > TITLE_CHARS
@@ -308,7 +335,6 @@ function beginDrag(key: string, event: PointerEvent): void {
 function CardView(props: { card: Card }): Element {
   const card = props.card;
   const key = cardKey(card);
-  const isEditing = editing.value === key;
   const title = shortTitle(card);
   const classes =
     "mui-card kanban-card" +
@@ -318,13 +344,11 @@ function CardView(props: { card: Card }): Element {
     <div
       id={"kanban-card-" + key}
       className={classes}
-      style={"height:" + cardHeight(card, title) + "px"}
+      style={"height:" + cardHeight(card, title, statusText(card) !== "") + "px"}
       onPointerDown={(event) => {
         tapCtrl = event.ctrlKey;
         tapShift = event.shiftKey;
-        if (!isEditing) {
-          beginDrag(key, event);
-        }
+        beginDrag(key, event);
       }}
       onPointerMove={drag.move}
       onPointerUp={drag.release}
@@ -334,31 +358,11 @@ function CardView(props: { card: Card }): Element {
       <div
         className="kanban-card-title"
         title={card.title}
-        when={!isEditing}
         style={"height:" + titleHeight(title) + "px"}
       >
         {title}
       </div>
-      <input
-        id="kanban-edit-title"
-        className="kanban-title-input"
-        when={isEditing}
-        value={editText.value}
-        onInput={(value) => {
-          editText.value = value;
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            commitEdit();
-            return true;
-          }
-          if (event.key === "Escape") {
-            cancelEdit();
-            return true;
-          }
-          return false;
-        }}
-      />
+      {statusText(card) === "" ? <div /> : <StatusLine card={card} />}
       <Chips card={card} />
       <Progress card={card} />
     </div>
@@ -376,19 +380,22 @@ function columnAction(dir: string, id: string): void {
   }
 }
 
+// The new card's title line: it wraps and grows while typing. Enter adds the
+// card and Shift+Enter breaks the line; line breaks become spaces.
 function AddField(props: { column: string }): Element {
   const column = props.column;
   return (
-    <input
+    <textarea
       id={"kanban-add-" + column}
       className="kanban-add-input"
       placeholder="Title +project @agent #tag !1 due:2026-12-31"
+      style={fieldHeight(addText.value)}
       value={addText.value}
       onInput={(value) => {
         addText.value = value;
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") {
+        if (event.key === "Enter" && !event.shiftKey) {
           commitAdd();
           return true;
         }
@@ -469,7 +476,9 @@ export function columnLayout(column: Column): ColumnLayout {
   const cards = visibleCards(column);
   const heights: number[] = [];
   for (let at = 0; at < cards.length; at++) {
-    heights.push(rowHeight(cards[at], shortTitle(cards[at])));
+    heights.push(
+      rowHeight(cards[at], shortTitle(cards[at]), statusText(cards[at]) !== "")
+    );
   }
   const layout = { dir: column.dir, cards: cards, heights: heights };
   layouts.push(layout);
