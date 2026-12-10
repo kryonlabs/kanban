@@ -296,6 +296,7 @@ function StatusLine(props: { card: Card }): Element {
           : "kanban-status-line kanban-waits"
       }
       title={text}
+      when={text !== ""}
     >
       {text}
     </div>
@@ -362,7 +363,7 @@ function CardView(props: { card: Card }): Element {
       >
         {title}
       </div>
-      {statusText(card) === "" ? <div /> : <StatusLine card={card} />}
+      <StatusLine card={card} />
       <Chips card={card} />
       <Progress card={card} />
     </div>
