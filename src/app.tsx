@@ -8,7 +8,7 @@ import "ziran/mui/platform.css";
 import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
-import { BoardView, ToolBar, columnsScrolled } from "./board";
+import { BoardView, ToolBar, columnsScrolled, cardContextKey } from "./board";
 import { DetailDialog, WaitingPrompt } from "./detail";
 import { handleKey } from "./keys";
 import { OpenerDialog } from "./opener";
@@ -84,6 +84,7 @@ export function App(): Element {
       tabIndex={-1}
       onFrame={frame}
       onKeyDown={(event) =>
+        cardContextKey(event) ||
         menuKey(event) ||
         (extension.key !== undefined && extension.key(event)) ||
         handleKey(event)

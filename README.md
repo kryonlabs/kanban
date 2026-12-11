@@ -52,6 +52,9 @@ Write `./list` to open a folder whose name is a command.
 - **Selecting**: Ctrl+click toggles a card, Shift+click selects a range in a
   column, and Ctrl+A or "Select all" in a column's menu selects the whole
   column. Escape clears the selection. A plain click never selects.
+- **Card menu**: right-click a card (or press Shift+F10 on the focused card)
+  to open, edit, move it to any other column, or delete it. Arrow keys navigate
+  the menu; Escape dismisses it. Deleting removes that card file.
 - **Moving** a card: drag it to another column, use the modal's move
   buttons, or press Ctrl+Left or Ctrl+Right. A move renames the card file
   into the column folder and logs `owner: moved from <column> to <column>`.

@@ -742,3 +742,25 @@
   font-size: inherit;
   line-height: inherit;
 }
+
+.kanban-context-menu {
+  padding: 6px;
+  background: var(--mui-surface-container);
+  border-radius: 8px;
+}
+.kanban-context-item {
+  display: flex;
+  width: 208px;
+  height: 40px;
+  padding: 0 12px;
+  align-items: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--mui-text);
+  text-align: left;
+}
+.kanban-context-item:hover, .kanban-context-item:focus {
+  background: var(--mui-hover);
+}
+.kanban-context-delete { color: var(--mui-error-main); }
