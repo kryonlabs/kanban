@@ -339,7 +339,9 @@ function CardView(props: { card: Card }): Element {
       style={"height:" + cardHeight(card, title, statusText(card) !== "") + "px"}
       onContextMenu={(event) => openCardMenu(key, event.clientX, event.clientY)}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0) {
+          return;
+        }
         tapCtrl = event.ctrlKey;
         tapShift = event.shiftKey;
         beginDrag(key, event);
@@ -374,11 +376,15 @@ function closeCardMenu(): void {
 }
 
 function openCardMenu(key: string, x: number, y: number): boolean {
-  if (findCard(key) === null) return false;
+  if (findCard(key) === null) {
+    return false;
+  }
   drag.cancel();
   hideHover();
   menuColumn.value = "";
-  if (!isSelected(key)) selectOnly(key);
+  if (!isSelected(key)) {
+    selectOnly(key);
+  }
   selected.value = key;
   contextPoint.value = { x: x, y: y };
   contextCard.value = key;
@@ -408,10 +414,15 @@ function cardMenuItems(): { id: string; label: string }[] {
 function cardMenuAction(id: string): void {
   const key = contextCard.value;
   closeCardMenu();
-  if (id === "open") openCard(key);
-  else if (id === "edit") startEditing(key);
-  else if (id === "delete") deleteCard(key);
-  else if (id.slice(0, 5) === "move:") requestMove(key, id.slice(5));
+  if (id === "open") {
+    openCard(key);
+  } else if (id === "edit") {
+    startEditing(key);
+  } else if (id === "delete") {
+    deleteCard(key);
+  } else if (id.slice(0, 5) === "move:") {
+    requestMove(key, id.slice(5));
+  }
 }
 
 function cardMenuKey(id: string, event: KeyEvent): boolean {
@@ -426,13 +437,21 @@ function cardMenuKey(id: string, event: KeyEvent): boolean {
   const items = cardMenuItems();
   let at = 0;
   for (let i = 0; i < items.length; i++) {
-    if (items[i].id === id) at = i;
+    if (items[i].id === id) {
+      at = i;
+    }
   }
-  if (event.key === "ArrowDown") at = (at + 1) % items.length;
-  else if (event.key === "ArrowUp") at = (at + items.length - 1) % items.length;
-  else if (event.key === "Home") at = 0;
-  else if (event.key === "End") at = items.length - 1;
-  else return true;
+  if (event.key === "ArrowDown") {
+    at = (at + 1) % items.length;
+  } else if (event.key === "ArrowUp") {
+    at = (at + items.length - 1) % items.length;
+  } else if (event.key === "Home") {
+    at = 0;
+  } else if (event.key === "End") {
+    at = items.length - 1;
+  } else {
+    return true;
+  }
   focus("kanban-context-" + items[at].id);
   return true;
 }
@@ -441,19 +460,24 @@ export function cardContextKey(event: KeyEvent): boolean {
   // Native popovers dismiss before the key bubbles to the board.
   if (dismissedCardMenu) {
     dismissedCardMenu = false;
-    if (event.key === "Escape" || event.key === "Tab") return true;
+    if (event.key === "Escape" || event.key === "Tab") {
+      return true;
+    }
   }
   if (contextCard.value !== "" && findCard(contextCard.value) === null) {
     closeCardMenu();
     return false;
   }
-  if (contextCard.value !== "") return true;
+  if (contextCard.value !== "") {
+    return true;
+  }
   if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
     return false;
   }
   const rectangle = bounds("kanban-card-" + selected.value);
-  return rectangle === undefined ? false :
-    openCardMenu(selected.value, rectangle.x + 16, rectangle.y + 16);
+  return rectangle === undefined
+    ? false
+    : openCardMenu(selected.value, rectangle.x + 16, rectangle.y + 16);
 }
 
 function CardContextMenu(): Element {
@@ -463,8 +487,13 @@ function CardContextMenu(): Element {
       open={() => contextCard.value !== "" && findCard(contextCard.value) !== null}
       position={() => ({
         x: Math.max(0, Math.min(contextPoint.value.x, viewport().width - 228)),
-        y: Math.max(0, Math.min(contextPoint.value.y,
-          viewport().height - cardMenuItems().length * 40 - 16))
+        y: Math.max(
+          0,
+          Math.min(
+            contextPoint.value.y,
+            viewport().height - cardMenuItems().length * 40 - 16
+          )
+        )
       })}
       width={220}
       onClose={closeCardMenu}
@@ -475,8 +504,10 @@ function CardContextMenu(): Element {
           <button
             id={"kanban-context-" + item.id}
             role="menuitem"
-            className={"kanban-context-item" +
-              (item.id === "delete" ? " kanban-context-delete" : "")}
+            className={
+              "kanban-context-item" +
+              (item.id === "delete" ? " kanban-context-delete" : "")
+            }
             onClick={() => cardMenuAction(item.id)}
             onKeyDown={(event) => cardMenuKey(item.id, event)}
           >
@@ -610,7 +641,11 @@ function cardRows(dir: string, layout: ColumnLayout): Element[] {
   const retained: number[] = [];
   for (let at = 0; at < cards.length; at++) {
     const key = cardKey(cards[at]);
-    if (key === drag.active.value || key === editing.value || key === contextCard.value) {
+    if (
+      key === drag.active.value ||
+      key === editing.value ||
+      key === contextCard.value
+    ) {
       retained.push(at);
     }
   }
@@ -799,10 +834,13 @@ function Columns(): Element {
 // component body runs once, its expressions run again on every update.
 export function BoardView(): Element {
   return (
-    <div className="kanban-board" onFrame={(time) => {
-      dismissedCardMenu = false;
-      return drag.frame(time);
-    }}>
+    <div
+      className="kanban-board"
+      onFrame={(time) => {
+        dismissedCardMenu = false;
+        return drag.frame(time);
+      }}
+    >
       {board.value === null ? <EmptyBoard /> : <Columns />}
       <DragPreview />
       <HoverPopover />

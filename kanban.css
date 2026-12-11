@@ -760,7 +760,10 @@
   color: var(--mui-text);
   text-align: left;
 }
-.kanban-context-item:hover, .kanban-context-item:focus {
+.kanban-context-item:hover,
+.kanban-context-item:focus {
   background: var(--mui-hover);
 }
-.kanban-context-delete { color: var(--mui-error-main); }
+.kanban-context-delete {
+  color: var(--mui-error-main);
+}

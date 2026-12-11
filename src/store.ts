@@ -386,7 +386,9 @@ export function moveCard(key: string, to: string): void {
 /** Deletes the clicked card and drops its references from the current view. */
 export function deleteCard(key: string): void {
   const card = findCard(key);
-  if (card === null) return;
+  if (card === null) {
+    return;
+  }
   if (remove(boardDir.value, card.column, card.id) !== 0) {
     error.value = "Cannot delete " + card.title;
     reload();
@@ -394,12 +396,20 @@ export function deleteCard(key: string): void {
   }
   const kept: string[] = [];
   for (let at = 0; at < selection.value.length; at++) {
-    if (selection.value[at] !== key) kept.push(selection.value[at]);
+    if (selection.value[at] !== key) {
+      kept.push(selection.value[at]);
+    }
   }
   selection.value = kept;
-  if (selected.value === key) selected.value = "";
-  if (detail.value === key) detail.value = "";
-  if (editing.value === key) cancelEdit();
+  if (selected.value === key) {
+    selected.value = "";
+  }
+  if (detail.value === key) {
+    detail.value = "";
+  }
+  if (editing.value === key) {
+    cancelEdit();
+  }
   error.value = "";
   status.value = "Deleted " + card.title;
   reload();
