@@ -19,10 +19,7 @@
 .kanban .kanban-detail-input,
 .kanban .kanban-add-input,
 .kanban .kanban-edit-input,
-.kanban .kanban-prompt-input,
-.kanban .kanban-filter-input,
-.kanban .kanban-waiting-input,
-.kanban .kanban-chat-input {
+.kanban .kanban-filter-input {
   padding: 8px 12px;
   border: 1px solid var(--mui-outline);
   border-radius: 10px;
@@ -36,10 +33,7 @@
 .kanban .kanban-detail-input:focus,
 .kanban .kanban-add-input:focus,
 .kanban .kanban-edit-input:focus,
-.kanban .kanban-prompt-input:focus,
-.kanban .kanban-filter-input:focus,
-.kanban .kanban-waiting-input:focus,
-.kanban .kanban-chat-input:focus {
+.kanban .kanban-filter-input:focus {
   border-color: var(--mui-primary-main);
   outline: 2px solid var(--mui-primary-main);
 }

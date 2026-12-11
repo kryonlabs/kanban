@@ -2,12 +2,12 @@ import { print } from "ziran";
 import { command } from "ziran/kanban/kanban";
 import { argv, env, exit } from "ziran/process/process";
 
-// One `kanban` command for people and agents:
+// One `kanban` command for visual and command-line use:
 //
 //   kanban [FOLDER]                 open FOLDER/.kanban, creating it when missing
 //   kanban add|pick|move|log|done|list|archive|help ...
 //
-// The agent commands run the kanban module's command-line tool on
+// The card commands run the kanban module's command-line tool on
 // $KANBAN_DIR or ./.kanban and exit before any window opens. Write ./list
 // to open a folder whose name is a command.
 
@@ -44,7 +44,7 @@ export function folderArgument(): string {
   return words.length > first ? words[first] : "";
 }
 
-/** Runs an agent command and exits; returns when the app should open. */
+/** Runs a card command and exits; returns when the app should open. */
 export function runCommandLine(): void {
   const words = argv();
   const first = firstArgument(words);

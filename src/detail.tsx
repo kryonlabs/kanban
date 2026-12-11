@@ -273,8 +273,7 @@ export function DetailDialog(): Element {
   );
 }
 
-// Asked when a card moves to Waiting without a question: Waiting means the
-// owner's answer is needed, so the card states what it needs.
+// Ask for a reason when a card moves to Waiting without one.
 export function WaitingPrompt(): Element {
   return (
     <Popover
@@ -289,14 +288,14 @@ export function WaitingPrompt(): Element {
       onClose={() => cancelWaiting()}
     >
       <div className="kanban-prompt">
-        <div className="mui-subtitle">What does this card need from you?</div>
+        <div className="mui-subtitle">What is this card waiting for?</div>
         <div className="mui-caption kanban-muted">
           {"Moving " + splitKey(waitingAsk.value).id + " to Waiting"}
         </div>
         <textarea
           id="kanban-waiting-question"
           className="kanban-detail-input"
-          placeholder="The question or decision for the owner"
+          placeholder="The dependency, question or decision needed"
           style={fieldHeight(waitingText.value)}
           value={waitingText.value}
           onInput={(value) => {

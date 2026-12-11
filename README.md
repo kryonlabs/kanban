@@ -1,11 +1,11 @@
 # Kanban
 
-Kanban is the Ziran board for people and agents. A board is a project's
+Kanban is a reusable visual board for the Ziran ecosystem. A board is a project's
 `.kanban/` folder, every column is a folder and every card is a
 human-readable text file, as described in `plans/2026-12-09-kanban-formats.md`
 of the Ziran checkout. All reading and writing goes through the
 [kanban module](https://git.waozi.xyz/ziran/kanban) (`modules/kanban`, C99),
-so the app, the agent commands and hand edits in a text editor always agree.
+so the app, command-line tools and hand edits in a text editor always agree.
 Kanban is a Kryon application in the [`kryon`](https://git.waozi.xyz/kryon)
 organization.
 
@@ -17,7 +17,7 @@ kanban FOLDER              open FOLDER/.kanban (or FOLDER itself when it is a
                            .kanban folder), creating the board with the
                            default columns when the folder has none
 kanban add|pick|move|log|done|list|archive|help ...
-                           the module's agent commands on $KANBAN_DIR or
+                           the module's card commands on $KANBAN_DIR or
                            ./.kanban; they print and exit without a window
 ```
 
@@ -30,17 +30,15 @@ Write `./list` to open a folder whose name is a command.
   the board scrolls sideways. Each header shows how many cards the column
   holds.
 - **Cards** show their priority badge (`!1` red, `!2` amber, `!3` neutral),
-  `+project`, `@agent`, `#tags`, due date and checklist progress. Titles are
+  `+project`, `@assignee`, `#tags`, due date and checklist progress. Titles are
   cut after three lines; chips stay on one line, stop after three rows with
   a `+N` chip, and long chips end with an ellipsis and show their full text
   while hovered. Clicking a chip filters the board by it.
 - **Waiting**: a card shows what it waits for under its title, from its
   latest `waiting for:` log line (until a later `wait ended`) or its
-  `waiting:` field. In Progress cards show it in muted amber, for automated
-  waits such as builds or holds. Waiting means the owner's answer is needed:
-  Waiting cards show the question itself, and moving a card to Waiting asks
-  for the question first.
-- **Filters**: the project, agent and tag pickers search the board's values
+  `waiting:` field. In Progress cards show it in muted amber. Waiting cards
+  show their reason, and moving a card to Waiting asks for that reason first.
+- **Filters**: the project, assignee and tag pickers search the board's values
   and list the most used first, at most 40 at a time.
 - **Opening a card**: click a card or press Enter to open its details. The
   title is one logical line of formatted text; Enter saves the title. The
@@ -62,8 +60,8 @@ Write `./list` to open a folder whose name is a command.
   `Port Explorer +kryon !2 #ui due:2026-12-20`.
 - **Large boards**: each column renders only the cards near its visible
   part, so columns with thousands of cards load at once.
-- **Live updates**: the app watches the board folders, so cards that agents
-  add, pick up, move or log, hand edits and moves in a file manager appear
+- **Live updates**: the app watches the board folders, so card changes from
+  command-line tools, hand edits and moves in a file manager appear
   right away.
 - **Boards**: Ctrl+O opens a project folder or its `.kanban` folder, or
   creates a board with the default columns. "Archive done" moves done cards

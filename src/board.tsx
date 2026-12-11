@@ -154,7 +154,7 @@ export function ToolBar(): Element {
       />
       <FilterPicker
         id="kanban-filter-agent"
-        label="All agents"
+        label="All assignees"
         values={() => filterValues("agent")}
         prefix="@"
         value={() => filterAgent.value}
@@ -376,7 +376,7 @@ function AddField(props: { column: string }): Element {
     <textarea
       id={"kanban-add-" + column}
       className="kanban-add-input"
-      placeholder="Title +project @agent #tag !1 due:2026-12-31"
+      placeholder="Title +project @assignee #tag !1 due:2026-12-31"
       style={fieldHeight(addText.value)}
       value={addText.value}
       onInput={(value) => {
