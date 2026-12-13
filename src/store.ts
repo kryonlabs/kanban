@@ -268,33 +268,50 @@ function noValues(): FilterValue[] {
   return [];
 }
 
-function countValue(list: FilterValue[], value: string | null): void {
+interface Counts {
+  items: FilterValue[];
+  byName: Record<string, FilterValue>;
+  highest: number;
+}
+
+function counts(): Counts {
+  return { items: [], byName: {}, highest: 0 };
+}
+
+function countValue(group: Counts, value: string | null): void {
   if (value === null || value === "") {
     return;
   }
-  for (let at = 0; at < list.length; at++) {
-    if (list[at].value === value) {
-      list[at].count++;
-      return;
-    }
+  const key = ":" + value;
+  let item = group.byName[key];
+  if (item === undefined) {
+    item = { value, count: 0 };
+    group.items.push(item);
+    group.byName[key] = item;
   }
-  list.push({ value: value, count: 1 });
+  item.count++;
+  group.highest = Math.max(group.highest, item.count);
 }
 
-/** Most used first; equal counts keep board order. */
-function byUse(list: FilterValue[]): FilterValue[] {
+/** Bucket by frequency in board order, so ties stay stable even on large boards. */
+function byUse(group: Counts): FilterValue[] {
+  const buckets: Record<string, FilterValue[]> = {};
+  for (let i = 0; i < group.items.length; i++) {
+    const item = group.items[i];
+    const key = String(item.count);
+    if (buckets[key] === undefined) {
+      buckets[key] = [];
+    }
+    buckets[key].push(item);
+  }
   const sorted: FilterValue[] = [];
-  for (let at = 0; at < list.length; at++) {
-    const item = list[at];
-    let place = sorted.length;
-    while (place > 0 && sorted[place - 1].count < item.count) {
-      place--;
+  for (let n = group.highest; n > 0; n--) {
+    const bucket = buckets[String(n)];
+    if (bucket !== undefined) {
+      for (let i = 0; i < bucket.length; i++) {
+        sorted.push(bucket[i]);
+      }
     }
-    sorted.push(item);
-    for (let move = sorted.length - 1; move > place; move--) {
-      sorted[move] = sorted[move - 1];
-    }
-    sorted[place] = item;
   }
   return sorted;
 }
@@ -310,9 +327,9 @@ export function filterValues(kind: string): FilterValue[] {
   const current = board.value;
   if (current !== valuesBoard) {
     valuesBoard = current;
-    const projects = noValues();
-    const agents = noValues();
-    const tags = noValues();
+    const projects = counts();
+    const agents = counts();
+    const tags = counts();
     if (current !== null) {
       for (let at = 0; at < current.columns.length; at++) {
         const cards = current.columns[at].cards;

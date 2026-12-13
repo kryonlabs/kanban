@@ -155,7 +155,9 @@ export function FilterPicker(props: {
             return false;
           }}
         />
-        <div className="kanban-picker-list">{options()}</div>
+        <div className="kanban-picker-list">
+          {openPicker.value === props.id ? options() : []}
+        </div>
       </Popover>
     </div>
   );
