@@ -767,3 +767,63 @@
 .kanban-context-delete {
   color: var(--mui-error-main);
 }
+
+/* The heading and count keep each stage recognizable while scrolling. */
+.mui-platform-browser .kanban-column {
+  --stage-color: #5472d5;
+  box-shadow: none;
+  border-radius: 14px;
+}
+.mui-platform-browser #kanban-column-in_progress {
+  --stage-color: #9870e1;
+}
+.mui-platform-browser #kanban-column-waiting {
+  --stage-color: #dc9138;
+}
+.mui-platform-browser #kanban-column-done {
+  --stage-color: #2eb18b;
+}
+.mui-platform-browser .kanban-column-header {
+  border-bottom: 0;
+  border-top: 4px solid var(--stage-color);
+}
+.mui-platform-browser .kanban-column-label {
+  font-weight: 650;
+  font-size: 14px;
+}
+.mui-platform-browser .kanban-count {
+  background: var(--mui-surface-raised);
+  color: var(--mui-text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+}
+.mui-platform-browser .kanban-card {
+  box-shadow: 0 2px 4px rgba(20, 46, 68, 0.09);
+}
+.mui-platform-browser .kanban-card-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.mui-platform-browser .kanban-toolbar {
+  background: var(--mui-surface-raised);
+}
+
+@media (max-width: 840px) {
+  .mui-platform-browser .kanban-toolbar {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 0 10px;
+  }
+  .mui-platform-browser .kanban-board-name {
+    flex: none;
+    max-width: 160px;
+  }
+  .mui-platform-browser .kanban-filter {
+    width: 124px;
+    padding: 0 7px;
+  }
+  .mui-platform-browser .kanban-picker-text {
+    width: 89px;
+    font-size: 13px;
+  }
+}
