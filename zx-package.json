@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "kryon/kanban",
+  "license": "BSD-3-Clause",
   "description": "Filesystem Kanban board with generic application menus, rich card editing and composition hooks.",
   "entries": {
     "app": {
@@ -16,6 +17,7 @@
     "ziran/text": "latest"
   },
   "assets": [
+    "LICENSE",
     "kanban.css"
   ]
 }
