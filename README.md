@@ -2,8 +2,7 @@
 
 Kanban is a reusable visual board for the Ziran ecosystem. A board is a project's
 `.kanban/` folder, every column is a folder and every card is a
-human-readable text file, as described in `plans/2026-12-09-kanban-formats.md`
-of the Ziran checkout. All reading and writing goes through the
+human-readable text file, as described in the [Kanban file format](https://git.waozi.xyz/ziran/kanban/src/branch/master/README.md). All reading and writing goes through the
 [kanban module](https://git.waozi.xyz/ziran/kanban) (`modules/kanban`, C99),
 so the app, command-line tools and hand edits in a text editor always agree.
 Kanban is a Kryon application in the [`kryon`](https://git.waozi.xyz/kryon)
@@ -108,9 +107,9 @@ composing application. The generic board has no runtime provider or agent UI.
 
 From the Ziran checkout root:
 
-    npx tsc -p apps/kryon/kanban/tsconfig.json
-    ./ziran run apps/kryon/kanban/kanban.tsx <project>
-    ./ziran build apps/kryon/kanban/kanban.tsx --target native
+    npx tsc -p ../kryon/kanban/tsconfig.json
+    ./ziran run ../kryon/kanban/kanban.tsx <project>
+    ./ziran build ../kryon/kanban/kanban.tsx --target native
 
 The app depends on `ziran/kanban`, `ziran/mui`, `ziran/ui` and
 `ziran/process` through `ziran.toml`; run `ziran install` after cloning.
