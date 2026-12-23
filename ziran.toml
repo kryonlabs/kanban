@@ -6,9 +6,31 @@ sequence = 1
 ui = true
 
 [dependencies]
-"ziran/kanban" = "latest"
-"ziran/mui" = "latest"
-"ziran/process" = "latest"
-"ziran/ui" = "latest"
+"ziran/kanban" = "09d2b9d56540236ef811857f1e1cfa72a9a4cf28"
+"ziran/mui" = "d5d1aa1c5eaebca7a640d4e5e29ebb1af2173b37"
+"ziran/process" = "a639b5e5e9a617e1f6f24d7e8184713f150310a2"
+"ziran/ui" = "715964dff7ea09009823d077d7f60fa2b9377833"
 
-"ziran/text" = "latest"
+"ziran/text" = "a892758422024a31675632ff6cda9876719bf38a"
+
+[sources]
+"ziran/audio" = "../../ziran/modules/audio"
+"ziran/bytes" = "../../ziran/modules/bytes"
+"ziran/color" = "../../ziran/modules/color"
+"ziran/files" = "../../ziran/modules/files"
+"ziran/host" = "../../ziran/modules/host"
+"ziran/i18n" = "../../ziran/modules/i18n"
+"ziran/icons" = "../../ziran/modules/icons"
+"ziran/javascript" = "../../ziran/modules/javascript"
+"ziran/json" = "../../ziran/modules/json"
+"ziran/kanban" = "../../ziran/modules/kanban"
+"ziran/math" = "../../ziran/modules/math"
+"ziran/mui" = "../../ziran/modules/mui"
+"ziran/process" = "../../ziran/modules/process"
+"ziran/react" = "../../ziran/modules/react"
+"ziran/scroll" = "../../ziran/modules/scroll"
+"ziran/text" = "../../ziran/modules/text"
+"ziran/theme" = "../../ziran/modules/theme"
+"ziran/time" = "../../ziran/modules/time"
+"ziran/ui" = "../../ziran/modules/ui"
+"ziran/websocket" = "../../ziran/modules/websocket"

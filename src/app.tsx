@@ -4,7 +4,6 @@ import "ziran/mui/typography.css";
 import "ziran/mui/controls.css";
 import "ziran/mui/surfaces.css";
 import "ziran/mui/progress.css";
-import "ziran/mui/platform.css";
 import { systemTheme } from "ziran/mui/system";
 import { focus, viewport } from "ziran";
 import type { Element } from "ziran";
