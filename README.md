@@ -105,11 +105,12 @@ composing application. The generic board has no runtime provider or agent UI.
 
 ## Build and run
 
-From the Ziran checkout root:
+From the Ziran checkout root, run
 
-    npx tsc -p ../kryon/kanban/tsconfig.json
-    ./ziran run ../kryon/kanban/kanban.tsx <project>
-    ./ziran build ../kryon/kanban/kanban.tsx --target native
+    (cd ../../kryon/kanban && ../../ziran/ziran/ziran install)
+    npx tsc -p ../../kryon/kanban/tsconfig.json
+    ./ziran run ../../kryon/kanban/kanban.tsx <project>
+    ./ziran build ../../kryon/kanban/kanban.tsx --target native
 
 The app depends on `ziran/kanban`, `ziran/mui`, `ziran/ui` and
-`ziran/process` through `ziran.toml`; run `ziran install` after cloning.
+`ziran/process` through `ziran.toml`.
