@@ -5,6 +5,9 @@ api = 1
 sequence = 1
 ui = true
 
+[desktop]
+icon = "view-list-symbolic"
+
 [dependencies]
 "ziran/kanban" = "09d2b9d56540236ef811857f1e1cfa72a9a4cf28"
 "ziran/mui" = "d5d1aa1c5eaebca7a640d4e5e29ebb1af2173b37"
