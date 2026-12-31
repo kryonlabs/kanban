@@ -10,11 +10,11 @@
     }
   },
   "dependencies": {
-    "ziran/kanban": "09d2b9d56540236ef811857f1e1cfa72a9a4cf28",
-    "ziran/mui": "d5d1aa1c5eaebca7a640d4e5e29ebb1af2173b37",
-    "ziran/process": "a639b5e5e9a617e1f6f24d7e8184713f150310a2",
-    "ziran/ui": "715964dff7ea09009823d077d7f60fa2b9377833",
-    "ziran/text": "a892758422024a31675632ff6cda9876719bf38a"
+    "ziran/kanban": "46580364fa11957ba5be9262f88ba81af5a38a1a",
+    "ziran/mui": "57e542b5a168d8cd38da2e539cf1cb1ef690e75d",
+    "ziran/process": "6daf5e79fb17cda9abac8de975d37f365641acd3",
+    "ziran/ui": "81f32d4423032dd2b16c57ed09c8891dbcce675f",
+    "ziran/text": "b4b18e681b5e3b39352627aade4daae32b15e997"
   },
   "assets": [
     "LICENSE",
